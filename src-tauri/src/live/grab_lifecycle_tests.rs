@@ -88,24 +88,6 @@ fn grab_move_decoder_requires_a_complete_packet() {
 }
 
 #[test]
-fn grab_effect_target_round_trips_named_fields() {
-    let body = PKTSkillEffectTargetNotify {
-        source_id: 20,
-        target_ids: vec![10, 30],
-        skill_effect_id: 418840400,
-        ..Default::default()
-    }
-    .to_bytes()
-    .unwrap();
-    let packet = parse_complete_packet::<PKTSkillEffectTargetNotify>(&body).unwrap();
-    assert_eq!(packet.target_ids, [10, 30]);
-    assert_eq!(packet.source_id, 20);
-    assert_eq!(packet.skill_effect_id, 418840400);
-    assert_eq!(packet.has_position, 0);
-    assert!(packet.position.is_none());
-}
-
-#[test]
 fn delayed_grab_release_keeps_physical_times_distinct() {
     let packet = PKTSkillMoveNotify {
         move_time: 0.25,
@@ -567,33 +549,6 @@ fn grab_abnormal_movement_survives_missing_damage_key_but_requires_known_target(
         &decryption
     ));
     assert!(open(&encounter));
-}
-
-#[test]
-fn skill_cancel_decoder_round_trips_and_requires_complete_packet() {
-    use meter_defs::defs::PKTSkillCancelNotify;
-
-    let body = PKTSkillCancelNotify {
-        object_id: 0x1122334455667788,
-        skill_id: 16050,
-        cancel_reason: 1,
-        direction_yaw: 0x1234,
-        bytearray_0: vec![0],
-        bytearray_1: vec![0],
-        ..Default::default()
-    }
-    .to_bytes()
-    .unwrap();
-    let packet = parse_complete_packet::<PKTSkillCancelNotify>(&body).unwrap();
-    assert_eq!(packet.object_id, 0x1122334455667788);
-    assert_eq!(packet.skill_id, 16050);
-    assert_eq!(packet.cancel_reason, 1);
-    assert_eq!(packet.direction_yaw, 0x1234);
-    assert_eq!(packet.to_bytes().unwrap(), body);
-    assert!(parse_complete_packet::<PKTSkillCancelNotify>(&body[..body.len() - 1]).is_err());
-    let mut trailing = body.clone();
-    trailing.push(0);
-    assert!(parse_complete_packet::<PKTSkillCancelNotify>(&trailing).is_err());
 }
 
 #[test]

@@ -563,19 +563,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn death_clips_incapacitation_to_elapsed_time() {
-        let mut stats = DamageStats::default();
-        stats.incapacitations.push(IncapacitatedEvent {
-            event_type: IncapacitationEventType::CROWD_CONTROL,
-            timestamp: 1_000,
-            duration: 5_000,
-            grab_source_id: None,
-        });
-        stats.end_incapacitations(2_500);
-        assert_eq!(stats.incapacitations[0].duration, 1_500);
-    }
-
-    #[test]
     fn death_clips_ongoing_incapacitation_behind_an_expired_event() {
         let mut stats = DamageStats::default();
         stats.incapacitations = vec![

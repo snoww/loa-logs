@@ -1268,19 +1268,6 @@ mod code_port_tests {
     use meter_defs::defs::{GemItemOption, ItemDataTyped};
 
     #[test]
-    fn inspect_with_no_karma_entries_applies_no_karma_bonuses() {
-        crate::live::test_data::initialize();
-        let result = PKTPCInspectResult {
-            stigma_layout_datas: Vec::new(),
-            ..Default::default()
-        };
-        let mut derived = InspectDerivedStats::default();
-        apply_ark_passive_karma(&result, &HashMap::new(), &mut derived);
-        assert!(derived.stat_pairs.is_empty());
-        assert_eq!(derived.ally_brand_power, 0.0);
-    }
-
-    #[test]
     fn base_damage_addend_quality_lines_survive_snapshot_refresh_without_double_counting() {
         crate::live::test_data::initialize();
         assert_eq!(

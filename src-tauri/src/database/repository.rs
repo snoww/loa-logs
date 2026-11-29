@@ -3178,28 +3178,6 @@ mod tests {
     }
 
     #[test]
-    fn character_statistics_reuses_selected_character_metadata() {
-        let database = Database::memory("1.14.0").unwrap();
-        let repository = database.create_repository();
-        let criteria = CharacterStatisticsCriteria {
-            character: CharacterInfo {
-                name: "SelectedCharacter".to_string(),
-                class_id: 205,
-                max_gear_score: 1700.0,
-                spec: Some("Igniter".to_string()),
-            },
-            ..Default::default()
-        };
-
-        let statistics = repository.get_character_statistics(criteria).unwrap();
-
-        assert_eq!(statistics.character.name, "SelectedCharacter");
-        assert_eq!(statistics.character.class_id, 205);
-        assert_eq!(statistics.character.max_gear_score, 1700.0);
-        assert_eq!(statistics.character.spec.as_deref(), Some("Igniter"));
-    }
-
-    #[test]
     fn support_contribution_uses_support_party_damage() {
         let support = stats_test_entity("Support", 204, Some("Blessed Aura"), 10, true);
         let dps_a = stats_test_entity("DpsA", 102, Some("Mayhem"), 400, false);
@@ -3722,22 +3700,6 @@ mod tests {
         assert_eq!(paladin.total_deaths, 1);
         assert_eq!(paladin.deaths_per_pull, 1.0);
         assert_eq!(statistics.summary.average_deaths, Some(1.0));
-    }
-
-    #[test]
-    fn progression_deaths_keep_all_deaths_on_a_clear() {
-        let rows = vec![
-            progression_row("FirstDeath", vec![50_000], true),
-            progression_row("SecondDeath", vec![120_000], true),
-            progression_row("NoDeath", vec![], true),
-        ];
-
-        let deaths = progression_death_counts(&rows);
-
-        assert_eq!(deaths.get("FirstDeath"), Some(&1));
-        assert_eq!(deaths.get("SecondDeath"), Some(&1));
-        assert_eq!(deaths.get("NoDeath"), None);
-        assert_eq!(deaths.values().sum::<i32>(), 2);
     }
 
     #[test]

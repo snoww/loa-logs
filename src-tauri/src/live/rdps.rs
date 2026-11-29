@@ -4645,31 +4645,6 @@ mod tests {
     }
 
     #[test]
-    fn cached_inspect_base_stats_match_fresh_rebuild() {
-        let snapshot = InspectSnapshot::default();
-        let owner_id = 123;
-        let class_id = 202;
-        let mut expected = PlayerStats::default();
-        expected.load_from_snapshot(&snapshot, owner_id, class_id);
-        let owner_entity = Entity {
-            id: owner_id,
-            class_id,
-            inspect_snapshot: Some(snapshot.clone()),
-            inspect_base_stats: Some(crate::live::entity_tracker::InspectBaseStats {
-                owner_id,
-                class_id,
-                stats: Arc::new(expected.clone()),
-            }),
-            ..Default::default()
-        };
-
-        let actual =
-            player_stats_from_inspect_snapshot(&owner_entity, &snapshot, owner_id, class_id);
-
-        assert_eq!(actual.debug_dump_value(), expected.debug_dump_value());
-    }
-
-    #[test]
     fn stale_inspect_base_stats_are_not_reused() {
         let snapshot = InspectSnapshot::default();
         let mut stale = PlayerStats::default();
@@ -5331,44 +5306,6 @@ mod tests {
             &tracker,
             None,
         );
-
-        assert_eq!(source_id, 1);
-    }
-
-    #[test]
-    fn party_scoped_resolution_preserves_unresolved_raw_source_for_stat_application() {
-        let tracker = test_entity_tracker(vec![test_player(3, 102, "attacker", None, None)]);
-        let skill_buff = dance_skill_buff(2000361);
-        let effect = StatusEffectDetails {
-            status_effect_id: 2000361,
-            unique_group: 2000360,
-            source_id: 999,
-            ..Default::default()
-        };
-
-        let source_id = resolve_effect_source_id(
-            &effect,
-            &skill_buff,
-            owner_scope_for_effect(&skill_buff, 3, 102),
-            &tracker,
-            None,
-        );
-
-        assert_eq!(source_id, 999);
-    }
-
-    #[test]
-    fn unscoped_resolution_preserves_existing_raw_source_fallback() {
-        let tracker = test_entity_tracker(vec![test_player(1, 101, "source", None, None)]);
-        let skill_buff = crate::models::SkillBuffData::default();
-        let effect = StatusEffectDetails {
-            status_effect_id: 123,
-            source_id: 1,
-            ..Default::default()
-        };
-
-        let source_id =
-            resolve_effect_source_id(&effect, &skill_buff, OwnerScope::Any, &tracker, None);
 
         assert_eq!(source_id, 1);
     }

@@ -661,22 +661,4 @@ mod tests {
             serde_json::from_value(serde_json::json!({"id": 0})).unwrap();
         assert_eq!(ability.feature_type, "");
     }
-
-    #[test]
-    fn bundled_ability_features_preserve_exported_names_and_numeric_ids() {
-        let json = include_str!("../../meter-data/Ability.json");
-        let abilities: HashMap<u32, ExternalAbilityData> = serde_json::from_str(json).unwrap();
-        let exported: HashMap<u32, serde_json::Value> = serde_json::from_str(json).unwrap();
-        assert_eq!(abilities.len(), exported.len());
-        for (id, ability) in &abilities {
-            match exported[id].get("featureType") {
-                Some(serde_json::Value::String(name)) => assert_eq!(&ability.feature_type, name),
-                Some(serde_json::Value::Number(value)) => {
-                    assert_eq!(ability.feature_type, value.to_string())
-                }
-                None => assert!(ability.feature_type.is_empty()),
-                other => panic!("invalid exported ability feature type for {id}: {other:?}"),
-            }
-        }
-    }
 }

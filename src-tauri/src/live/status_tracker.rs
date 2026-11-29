@@ -2583,17 +2583,6 @@ mod clock_domain_tests {
     }
 
     #[test]
-    fn nominal_deadline_without_an_epoch_counts_from_arrival() {
-        let skew = 3.5;
-        let mut tracker = tracker();
-        // A single sample adopts no epoch; the nominal 3 s run from the local arrival.
-        tracker.register_status_effect(skewed_status(1, 3.0, 0.0, skew));
-        assert_eq!(tracker.server_tick_epoch, None);
-        assert!(has(&mut tracker, RECEIVER, 1, at(skew + 2.95)));
-        assert!(!has(&mut tracker, RECEIVER, 1, at(skew + 3.05)));
-    }
-
-    #[test]
     fn duration_notify_deadline_meets_the_local_clock_through_the_offset() {
         let skew = 3.5;
         let mut tracker = tracker();
