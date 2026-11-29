@@ -1179,7 +1179,7 @@ impl EntityTracker {
                 continue;
             }
             let inspect_name = if bootstrap_active {
-                self.get_live_bootstrap_inspect_name_for_character(character_id)
+                self.get_bootstrap_inspect_name_for_character(character_id)
             } else {
                 self.get_resolved_player_name_for_character(character_id)
             };
@@ -1605,13 +1605,12 @@ impl EntityTracker {
             .into_iter()
             .filter_map(|character_id| {
                 (character_id != local_character_id)
-                    .then(|| self.get_live_bootstrap_inspect_name_for_character(character_id))
+                    .then(|| self.get_bootstrap_inspect_name_for_character(character_id))
                     .flatten()
             })
             .collect::<Vec<_>>();
         if local_character_id != 0
-            && let Some(name) =
-                self.get_live_bootstrap_inspect_name_for_character(local_character_id)
+            && let Some(name) = self.get_bootstrap_inspect_name_for_character(local_character_id)
         {
             names.push(name);
         }
@@ -1738,12 +1737,13 @@ impl EntityTracker {
     }
 
     pub fn queue_forced_inspect_refresh(&mut self, name: &str) {
-        if !is_resolved_player_name(name) {
+        if !is_resolved_player_name(name)
+            || self.bootstrap_inspect_sent_at_ms_by_name.contains_key(name)
+        {
             return;
         }
 
         self.clear_inspect_request(name);
-        self.bootstrap_inspect_sent_at_ms_by_name.remove(name);
         self.bootstrap_failed_inspect_names.remove(name);
         self.forced_refresh_names.insert(name.to_string());
     }
@@ -2566,7 +2566,10 @@ impl EntityTracker {
             .cloned()
     }
 
-    fn get_live_bootstrap_inspect_name_for_character(&self, character_id: u64) -> Option<String> {
+    pub(super) fn get_bootstrap_inspect_name_for_character(
+        &self,
+        character_id: u64,
+    ) -> Option<String> {
         if character_id == 0 {
             return None;
         }
@@ -2581,6 +2584,16 @@ impl EntityTracker {
                         || entity.visibility_generation == self.current_visibility_generation)
             })
             .map(|entity| entity.name.clone())
+            .or_else(|| {
+                if character_id == self.get_local_character_id() {
+                    return None;
+                }
+                let party_tracker = self.party_tracker.borrow();
+                party_tracker.membership_for_character(character_id)?;
+                party_tracker
+                    .get_name_for_character(character_id)
+                    .filter(|name| is_resolved_player_name(name))
+            })
     }
 }
 
