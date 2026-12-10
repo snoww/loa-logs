@@ -23,6 +23,7 @@
   import Shortcuts from "./Shortcuts.svelte";
 
   let currentTab = $state("General");
+  const isLinux = typeof navigator !== "undefined" && navigator.platform.startsWith("Linux");
   let meterMode = settings.app.general.mini;
 
   let minDuration = writable([settings.app.logs.minEncounterDuration]);
@@ -962,6 +963,14 @@
             </select>
             <div class="ml-5 text-sm">Preview Party</div>
           </label>
+        {/if}
+        {#if isLinux}
+          {@render settingOption(
+            "general",
+            "miniOverlay",
+            "Wayland Overlay",
+            "Show the mini meter above fullscreen games and never take focus (needs a compositor with layer-shell, e.g. KDE, Hyprland, Sway, niri, and gtk-layer-shell installed). Restart LOA Logs to apply."
+          )}
         {/if}
         {@render settingOption(
           "mini",

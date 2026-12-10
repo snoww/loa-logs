@@ -3,7 +3,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { relaunch } from "@tauri-apps/plugin-process";
 
-import type { AppSettings } from "./settings";
+import type { AppSettings, OverlayGeometry } from "./settings";
 import type {
   Encounter,
   CharacterStatistics,
@@ -51,6 +51,11 @@ export const checkLoaRunning = (): Promise<boolean> => invoke("check_loa_running
 export const toggleEncounterFavorite = (id: number): Promise<boolean> => invoke("toggle_encounter_favorite", { id });
 
 export const setClickthrough = (set: boolean): Promise<void> => invoke("set_clickthrough", { set });
+
+export const isMiniOverlayActive = (): Promise<boolean> => invoke("is_mini_overlay_active");
+
+export const configureMiniOverlay = (edit: boolean, geometry: OverlayGeometry): Promise<void> =>
+  invoke("configure_mini_overlay", { edit, geometry });
 
 export const saveSettings = (settings: AppSettings): Promise<void> => invoke("save_settings", { settings });
 
