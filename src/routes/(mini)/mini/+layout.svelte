@@ -1,6 +1,7 @@
 <script lang="ts">
+  import { LogicalSize } from "@tauri-apps/api/dpi";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-  import { onMount } from "svelte";
+  import { onMount, tick } from "svelte";
 
   import { configureMiniOverlay, isMiniOverlayActive } from "#lib/api.ts";
   import type { OverlayGeometry } from "#lib/settings.ts";
@@ -9,8 +10,8 @@
 
   let { children }: { children?: import("svelte").Snippet } = $props();
 
-  const MIN_WIDTH = 1280;
-  const MIN_HEIGHT = 200;
+  // minimum width at the "Normal" UI scale (16px root font), scaled like the rem-sized content
+  const BASE_MIN_WIDTH = 1280;
 
   // whether this window is a wayland layer-shell overlay, null until known
   let overlay = $state<boolean | null>(null);
@@ -18,13 +19,19 @@
   let draft = $state<OverlayGeometry | null>(null);
   let viewportWidth = $state(0);
   let viewportHeight = $state(0);
+  let rootFontPx = $state(16);
+  let contentHeight = $state(0);
+
+  let minWidth = $derived((BASE_MIN_WIDTH * rootFontPx) / 16);
+  // + the edit mode border
+  let minHeight = $derived(contentHeight + 4);
 
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
 
   // keep the box on screen (e.g. saved on a larger monitor) and at least its minimum size
   function fit({ x, y, width, height }: OverlayGeometry): OverlayGeometry {
-    width = clamp(width, MIN_WIDTH, viewportWidth);
-    height = clamp(height, MIN_HEIGHT, viewportHeight);
+    width = clamp(width, minWidth, viewportWidth);
+    height = clamp(height, minHeight, viewportHeight);
     return { x: clamp(x, 0, viewportWidth - width), y: clamp(y, 0, viewportHeight - height), width, height };
   }
 
@@ -47,6 +54,17 @@
     } else if (overlay === false) {
       getCurrentWebviewWindow().setIgnoreCursorEvents(!edit);
     }
+  });
+
+  $effect(() => {
+    void settings.app.general.scale;
+    // after ThemeProvider applied the new scale
+    tick().then(() => (rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize)));
+  });
+
+  $effect(() => {
+    // the overlay covers the whole output, its meter box is kept at the minimum by fit()
+    if (overlay === false) getCurrentWebviewWindow().setMinSize(new LogicalSize(minWidth, minHeight));
   });
 
   // the compositor places layer-shell surfaces, so the box is moved/resized inside the overlay
@@ -87,7 +105,9 @@
       ? 'rounded border-2 border-red-500 '
       : ''}"
   >
-    {@render children?.()}
+    <div class="flex shrink-0 flex-col gap-2" bind:offsetHeight={contentHeight}>
+      {@render children?.()}
+    </div>
   </div>
 {/snippet}
 
