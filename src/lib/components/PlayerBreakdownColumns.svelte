@@ -334,18 +334,6 @@
       valueTooltip: null
     },
 
-    // Skill Interrupts
-    {
-      show(enc) {
-        return enc.encounter.curSettings.breakdown.interrupts && enc.anySkillInterrupts;
-      },
-      headerText: "INT",
-      headerTooltip: "Times this skill was interrupted by paralysis, push, crowd control, grab, or other effects",
-      value: skillInterrupts,
-      valueTooltip: skillInterruptsTooltip,
-      width: "w-10"
-    },
-
     // CPM
     {
       show(enc) {
@@ -400,6 +388,18 @@
       headerTooltip: "Total Stagger Damage",
       value: stagger,
       valueTooltip: staggerTooltip
+    },
+
+    // Skill Interrupts
+    {
+      show(enc) {
+        return enc.encounter.curSettings.breakdown.interrupts && enc.anySkillInterrupts;
+      },
+      headerText: "INT",
+      headerTooltip: "Times this skill was interrupted by paralysis, push, crowd control, grab, or other effects",
+      value: skillInterrupts,
+      valueTooltip: skillInterruptsTooltip,
+      width: "w-10"
     },
 
     // Damage reduced (support's view)

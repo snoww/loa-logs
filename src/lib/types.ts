@@ -611,13 +611,6 @@ export interface SkillChartSupportDamage {
   identity: number;
 }
 
-export interface SkillChartModInfo {
-  crit: number;
-  critDamage: number;
-  ba: number;
-  fa: number;
-}
-
 export interface SkillCastInfo {
   skillId: number;
   cast: number;

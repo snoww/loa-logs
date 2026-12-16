@@ -310,17 +310,6 @@
           {entity.skillStats.casts}
         </td>
       {/if}
-      {#if enc.curSettings.breakdown.interrupts && entityState.anySkillInterrupts}
-        <td class="px-1 text-center">
-          <QuickTooltip tooltip={skillInterruptsTooltip} tooltipProps={entityState}>
-            {#if entityState.skillInterrupts.total > 0}
-              {entityState.skillInterrupts.total}
-            {:else}
-              -
-            {/if}
-          </QuickTooltip>
-        </td>
-      {/if}
       {#if enc.curSettings.breakdown.cpm}
         <td class="px-1 text-center">
           {customRound(entity.skillStats.casts / (entityState.encounter.duration / 1000 / 60))}
@@ -350,6 +339,17 @@
             {stagger[0]}<span class="text-xxs text-gray-300">{stagger[1]}</span>
           </QuickTooltip></td
         >
+      {/if}
+      {#if enc.curSettings.breakdown.interrupts && entityState.anySkillInterrupts}
+        <td class="px-1 text-center">
+          <QuickTooltip tooltip={skillInterruptsTooltip} tooltipProps={entityState}>
+            {#if entityState.skillInterrupts.total > 0}
+              {entityState.skillInterrupts.total}
+            {:else}
+              -
+            {/if}
+          </QuickTooltip>
+        </td>
       {/if}
       {#if entityState.hasDrContributions}
         <td class="px-1 text-center">

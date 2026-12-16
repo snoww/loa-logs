@@ -4686,6 +4686,21 @@ impl EncounterState {
                 skill_key,
                 skill_hit,
                 skill_summon_sources,
+                || {
+                    if source_entity.entity_type != EntityType::Player
+                        && !unresolved_damage_log_source
+                    {
+                        return None;
+                    }
+                    // Some effects reach the cast log without a tracked skill start.
+                    self.cast_log
+                        .get(&source_entity.name)?
+                        .get(&skill_key)?
+                        .iter()
+                        .rev()
+                        .find(|&&timestamp| timestamp <= relative_timestamp)
+                        .map(|&timestamp| i64::from(timestamp))
+                },
             );
         }
 

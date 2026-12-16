@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { bossHpMap } from "#lib/constants/encounters.ts";
-import { focusedCast, settings } from "#lib/stores.svelte.ts";
+import { settings } from "#lib/stores.svelte.ts";
 import {
   BossHpLog,
   EntityType,
@@ -9,12 +9,8 @@ import {
   OpenerSkill,
   type DamageStats,
   type DeathInfo,
-  type EncounterDamageStats,
   type Entity,
-  type Skill,
-  type SkillCast,
-  type SkillChartModInfo,
-  type SkillChartSupportDamage
+  type Skill
 } from "#lib/types.ts";
 import {
   abbreviateNumber,
@@ -29,7 +25,6 @@ import {
 import Heap from "heap-js";
 
 import { defaultOptions } from "../charts";
-import { getFormattedBuffString, getSkillCastBuffs, getSkillCastSupportBuffs } from "./buffs";
 
 const colors = ["#cc338b", "#A020F0", "#FFA500", "#800000"];
 
@@ -314,7 +309,6 @@ export function getDetailedSkillLogChart(
   player: Entity,
   lastCombatPacket: number,
   fightStart: number,
-  encounterDamageStats: EncounterDamageStats,
   chartBosses: any[] = [],
   entities?: Record<string, Entity>
 ) {
@@ -360,13 +354,7 @@ export function getDetailedSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: {
-      trigger: "item",
-      triggerOn: "click",
-      confine: true,
-      transitionDuration: 0,
-      extraCssText: "pointer-events: auto !important; padding: 0"
-    } as any,
+    tooltip: getSkillTimelineTooltip(entities),
     legend: [
       {
         data: [...skills].reverse(),
@@ -447,66 +435,56 @@ export function getDetailedSkillLogChart(
     series: [
       ...sortedSkills.map((skill) => {
         return {
+          id: String(skill.id),
           name: skill.name,
           type: "scatter",
           symbol: "image://" + getSkillIcon(skill.icon),
           symbolSize: [20, 20],
           symbolKeepAspect: true,
           yAxisIndex: 0,
-          data: skill.skillCastLog.map((cast) => [
-            timestampToMinutesAndSeconds(cast.timestamp),
-            skill.name,
-            cast,
-            skill.icon
-          ]),
-          tooltip: {
-            formatter: function (param: any) {
-              focusedCast.skillId = skill.id;
-              focusedCast.cast = param.dataIndex;
-              let output = "<div class='overflow-y-auto max-h-56 pt-1 pb-2 px-2' style='scrollbar-width: thin;'>";
-              output += `
-                        <div class='flex justify-between'>
-                        <div class='font-semibold mb-1'>${param.name}-${timestampToMinutesAndSeconds(param.value[2].last)} (${customRound((param.value[2].last - param.value[2].timestamp) / 1000)}s)</div>
-                        <div class='tracking-tight text-sm'>Scroll Down for Details</div>
-                        </div>
-                        `;
-              // add boss HP bar into tooltip at this timestamp
-              if (chartBosses.length > 0) {
-                const timeStr = param.name;
-                for (const boss of chartBosses) {
-                  const bossData = boss.data.find((d: any) => d[0] === timeStr);
-                  if (bossData) {
-                    let value = bossData[1] + "%";
-                    const label = boss.name;
-                    const bossMaxHpBars =
-                      entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
-                    if (bossMaxHpBars !== undefined) {
-                      const bossHpBars = Math.floor(bossMaxHpBars * (bossData[1] / 100));
-                      value = bossHpBars + "x (" + value + ")";
-                    }
-                    output += `<div class='flex justify-between'><div class='font-semibold pr-4'>${label}</div><div class='font-semibold'>${value}</div></div>`;
-                  }
-                }
-              }
-              output += "<div>";
-              output += "<div class='flex space-x-1'>";
-              output += `<img class="size-5 rounded-xs" src='${getSkillIcon(param.value[3])}' alt='${param.seriesName}' />`;
-              output += `<div class='font-semibold'>${param.seriesName + " #" + (param.dataIndex + 1)}</div>`;
-              output += "</div>";
-              if (param.value[2].hits.length > 0) {
-                output += skillCastBreakdownTooltip(player, param.value[2], encounterDamageStats);
-              }
-              output += "</div>";
-              output += "</div>";
-              return output;
-            },
-            borderColor: "#fff",
-            extraCssText: "pointer-events: auto !important; padding: 0"
-          }
+          data: skill.skillCastLog.map((cast) => [timestampToMinutesAndSeconds(cast.timestamp), skill.name])
         };
       }),
       ...chartBosses
     ]
+  };
+}
+
+function getSkillTimelineTooltip(entities?: Record<string, Entity>) {
+  return {
+    trigger: "axis",
+    formatter(params: any[]) {
+      let output = `<div style="font-weight: 600">${params[0].name}</div><div style="min-width: 10rem">`;
+      const bossTooltips: string[] = [];
+      const skillTooltips: string[] = [];
+      params.forEach((p) => {
+        if (p.seriesType === "scatter") {
+          skillTooltips.push(p.seriesName);
+        } else if (!Array.isArray(p.value)) {
+          // Incapacitation series are nonzero only while the effect is active.
+          if (p.value) skillTooltips.push(p.seriesName);
+        } else {
+          // Boss HP series
+          let value = p.value[1] + "%";
+          const label = p.seriesName;
+          const bossMaxHpBars =
+            entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
+          if (bossMaxHpBars !== undefined) {
+            const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
+            value = bossHpBars + "x (" + value + ")";
+          }
+          bossTooltips.push(
+            `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem;font-weight: 600;">${label}</div><div style="font-weight: 600;">${value}</div></div>`
+          );
+        }
+      });
+      output += bossTooltips.join("");
+      if (skillTooltips.length > 0) {
+        output += skillTooltips.join("<br/>");
+      }
+      output += "</div>";
+      return output;
+    }
   };
 }
 
@@ -521,7 +499,6 @@ export function getBasicSkillLogChart(
     .filter((skill) => skill.castLog.length > 0)
     .sort((a, b) => a.totalDamage - b.totalDamage);
   const skills = sortedSkills.map((skill) => skill.name);
-  const skillCount = sortedSkills.length;
 
   return {
     ...defaultOptions,
@@ -557,38 +534,7 @@ export function getBasicSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: {
-      trigger: "axis",
-      formatter(params: any[]) {
-        let output = `<div style="font-weight: 600">${params[0].name}</div><div style="min-width: 10rem">`;
-        const bossTooltips: string[] = [];
-        const skillTooltips: string[] = [];
-        params.forEach((p) => {
-          if (p.seriesIndex >= skillCount && p.value[1]) {
-            // Boss HP series
-            let value = p.value[1] + "%";
-            const label = p.seriesName;
-            const bossMaxHpBars =
-              entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
-            if (bossMaxHpBars !== undefined) {
-              const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
-              value = bossHpBars + "x (" + value + ")";
-            }
-            bossTooltips.push(
-              `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem;font-weight: 600;">${label}</div><div style="font-weight: 600;">${value}</div></div>`
-            );
-          } else {
-            skillTooltips.push(p.seriesName);
-          }
-        });
-        output += bossTooltips.join("");
-        if (skillTooltips.length > 0) {
-          output += skillTooltips.join("<br/>");
-        }
-        output += "</div>";
-        return output;
-      }
-    } as any,
+    tooltip: getSkillTimelineTooltip(entities),
     legend: {
       top: 0,
       bottom: "auto",
@@ -746,81 +692,6 @@ function generateTooltip(
       html: `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem">${coloredLabel}</div><div style="">${value}</div></div>`
     });
   }
-}
-
-function skillCastBreakdownTooltip(
-  player: Entity,
-  skillCast: SkillCast,
-  encounterDamageStats: EncounterDamageStats
-): string {
-  const totalDamage = skillCast.hits.map((hit) => hit.damage).reduce((a, b) => a + b, 0);
-  let output = "<div class='flex flex-col'>";
-  output += `<div>Total Damage: <span class='font-semibold'>${abbreviateNumber(totalDamage)}</span></div>`;
-  output += `<div>`;
-  let table = `
-    <table class='table-fixed'>
-        <thead>
-            <tr>
-                <td class='w-10 font-semibold'>Hits</td>
-                <td class='w-14 font-semibold'>Mods</td>
-                <td class='w-16 font-semibold'>DMG</td>
-                <td class='w-60 font-semibold overflow-auto'>Buffs</td>
-            </tr>
-        </thead>
-        <tbody>
-    `;
-  const totalSupBuffs: SkillChartSupportDamage = { buff: 0, brand: 0, identity: 0 };
-  const modInfo: SkillChartModInfo = { crit: 0, critDamage: 0, ba: 0, fa: 0 };
-  for (const [i, hit] of skillCast.hits.entries()) {
-    const groupedBuffs = getSkillCastBuffs(hit, encounterDamageStats, player);
-    const supportBuffs = getSkillCastSupportBuffs(hit, encounterDamageStats);
-    totalSupBuffs.buff += supportBuffs.buff;
-    totalSupBuffs.brand += supportBuffs.brand;
-    totalSupBuffs.identity += supportBuffs.identity;
-
-    const buffString = getFormattedBuffString(groupedBuffs);
-
-    table += "<tr>";
-    table += `<td class="font-mono">#${i + 1}</td>`;
-    let mods = "";
-    if (hit.crit) {
-      mods += "C ";
-      modInfo.crit++;
-      modInfo.critDamage += hit.damage;
-    }
-    if (hit.backAttack) {
-      mods += "B ";
-      modInfo.ba++;
-    }
-    if (hit.frontAttack) {
-      mods += "F ";
-      modInfo.fa++;
-    }
-    table += `<td class="font-mono">${mods.trim() ? mods : "-"}</td>`;
-    table += `<td class="font-mono">${abbreviateNumber(hit.damage)}</td>`;
-    table += `<td>${buffString}</td>`;
-    table += "</tr>";
-  }
-  table += "</tbody></table>";
-  output += `<div>
-    Crit: <span class='font-semibold'>${customRound((modInfo.crit / skillCast.hits.length) * 100)}%</span>
-    | CDMG: <span class='font-semibold'>${totalDamage !== 0 ? customRound((modInfo.critDamage / totalDamage) * 100) : 0}%</span>`;
-  if (modInfo.ba > 0) {
-    output += ` | BA: <span class='font-semibold'>${customRound((modInfo.ba / skillCast.hits.length) * 100)}%</span>`;
-  }
-  if (modInfo.fa > 0) {
-    output += ` | FA: <span class='font-semibold'>${customRound((modInfo.fa / skillCast.hits.length) * 100)}%</span>`;
-  }
-  output += "</div>";
-  output += `<div>
-    Buff: <span class='font-semibold'>${totalSupBuffs.buff > 0 ? customRound((totalSupBuffs.buff / totalDamage) * 100) : 0}%</span>`;
-  output += ` | B: <span class='font-semibold'>${totalSupBuffs.brand > 0 ? customRound((totalSupBuffs.brand / totalDamage) * 100) : 0}%</span>`;
-  output += ` | Iden: <span class='font-semibold'>${totalSupBuffs.identity > 0 ? customRound((totalSupBuffs.identity / totalDamage) * 100) : 0}%</span>
-    </div>`;
-  output += table;
-  output += "</div></div>";
-
-  return output;
 }
 
 function secondsToMinutesAndSeconds(seconds: number): string {

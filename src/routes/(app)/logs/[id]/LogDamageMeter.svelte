@@ -10,7 +10,7 @@
   import LogPlayerBreakdown from "#lib/components/PlayerBreakdown.svelte";
   import { EncounterState } from "#lib/encounter.svelte.js";
   import { hasStatSources } from "#lib/rdps-breakdown.ts";
-  import { screenshot } from "#lib/stores.svelte.js";
+  import { focusedCast, screenshot } from "#lib/stores.svelte.js";
   import { ChartType, type Encounter, type Entity, EntityType, MeterState, MeterTab } from "#lib/types.ts";
   import {
     getAllDeathInfo,
@@ -25,7 +25,6 @@
     getRollingPlayerSeries
   } from "#lib/utils/dpsCharts.ts";
   import { getSupportSynergiesOverTime, getSupportSynergiesOverTimeChart } from "#lib/utils/supportBuffCharts.ts";
-  import { onDestroy } from "svelte";
 
   import LegacyLogRDPSBreakdown from "./LegacyLogRDPSBreakdown.svelte";
   import LogEncounterInfo from "./LogEncounterInfo.svelte";
@@ -100,17 +99,17 @@
   let buffChartBosses = $derived(getBossHpSeries(bossHpLogs, buffChartLegend, buffChartSeries[0].data.length, 5));
 
   let chartDiv: HTMLElement | null = $state(null);
-  let destroyChart: (() => void) | null = $state(null);
 
   $effect(() => {
-    if (chartDiv) {
-      const { destroy } = chartable(chartDiv, chartOptions);
-      destroyChart = destroy;
+    if (!chartDiv) return;
+    const { echartsInstance, destroy } = chartable(chartDiv, chartOptions);
+    if (chartType === ChartType.SKILL_LOG && player?.entityType === EntityType.PLAYER && hasSkillDetails) {
+      echartsInstance.on("click", "series.scatter", ({ seriesId, dataIndex }) => {
+        focusedCast.skillId = Number(seriesId);
+        focusedCast.cast = dataIndex;
+      });
     }
-  });
-
-  onDestroy(() => {
-    if (destroyChart) destroyChart();
+    return destroy;
   });
 
   $effect(() => {
@@ -160,7 +159,6 @@
             player,
             encounter.lastCombatPacket,
             encounter.fightStart,
-            encounter.encounterDamageStats,
             skillLogBosses,
             encounter.entities
           );
@@ -367,7 +365,7 @@
             {/if}
           {/if}
         </div>
-        <div class="mt-2 h-[300px] w-full" use:chartable={chartOptions} bind:this={chartDiv}></div>
+        <div class="mt-2 h-[300px] w-full" bind:this={chartDiv}></div>
       </div>
     </Card>
   {/if}

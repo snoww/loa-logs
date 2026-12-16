@@ -14,7 +14,7 @@ import {
   type SkillHit,
   type StatusEffect
 } from "#lib/types.ts";
-import { customRound, getSkillIcon } from "#lib/utils.ts";
+import { customRound } from "#lib/utils.ts";
 
 export function defaultBuffFilter(buff: StatusEffect): boolean {
   return (
@@ -510,18 +510,6 @@ export function getSkillCastSupportBuffs(hit: SkillHit, encounterDamageStats: En
     }
   }
   return supportBuffs;
-}
-
-export function getFormattedBuffString(groupedBuffs: Map<string, Map<number, StatusEffect>>) {
-  let buffString = "";
-  buffString += "<div class='flex'>";
-  for (const [, buffs] of groupedBuffs) {
-    for (const [_, buff] of buffs) {
-      buffString += `<img class="size-6 rounded-xs" src="${getSkillIcon(buff.source.icon)}" alt="${buff.source.skill?.name}"/>`;
-    }
-  }
-  buffString += "</div>";
-  return buffString;
 }
 
 function getHitSupportBuffs(hitDamage: number, buff: StatusEffect, supportBuffs: SkillChartSupportDamage) {

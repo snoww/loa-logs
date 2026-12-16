@@ -64,6 +64,7 @@ impl SkillTracker {
         skill_id: u32,
         info: SkillHit,
         summon_source: Option<Vec<u32>>,
+        recorded_cast_timestamp: impl FnOnce() -> Option<i64>,
     ) {
         let skill_timestamp = if let Some(summon_source) = summon_source {
             let mut source_timestamp = info.timestamp;
@@ -85,6 +86,7 @@ impl SkillTracker {
         } else {
             self.skill_timestamp
                 .get(&(entity_id, skill_id))
+                .or_else(recorded_cast_timestamp)
                 .unwrap_or(-1)
         };
 
@@ -217,6 +219,7 @@ mod tests {
                 ..Default::default()
             },
             None,
+            || Some(1_200),
         );
 
         tracker.rebind_entity_id(10, 99);
@@ -267,6 +270,7 @@ mod tests {
                 ..Default::default()
             },
             None,
+            || None,
         );
 
         tracker.new_cast(10, 20, None, 2_000);
@@ -292,9 +296,9 @@ mod tests {
         };
 
         tracker.new_cast(10, 20, None, 2_000);
-        tracker.on_hit(10, 0, 20, hit.clone(), None);
+        tracker.on_hit(10, 0, 20, hit.clone(), None, || None);
         tracker.new_cast(99, 20, None, 2_000);
-        tracker.on_hit(99, 0, 20, hit, None);
+        tracker.on_hit(99, 0, 20, hit, None, || None);
 
         tracker.rebind_entity_id(10, 99);
 
