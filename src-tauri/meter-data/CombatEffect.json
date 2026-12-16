@@ -30538,7 +30538,7 @@
             "actionType": "modify_critical_ratio",
             "actorType": "target",
             "args": [
-              10000,
+              2000,
               0,
               0,
               0,
@@ -30575,7 +30575,7 @@
             "actionType": "modify_critical_ratio",
             "actorType": "target",
             "args": [
-              10000,
+              2000,
               0,
               0,
               0,
@@ -72638,7 +72638,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1200,
+              1300,
               0,
               0,
               0,
@@ -72713,7 +72713,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1200,
+              1300,
               0,
               0,
               0,
@@ -78023,7 +78023,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              700,
+              800,
               0,
               0,
               0,
@@ -78054,7 +78054,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1400,
+              1600,
               0,
               0,
               0,
@@ -78085,7 +78085,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              2100,
+              2400,
               0,
               0,
               0,
@@ -83532,7 +83532,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              600,
+              700,
               0,
               0,
               0,
@@ -83557,7 +83557,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1200,
+              1400,
               0,
               0,
               0,
@@ -83582,7 +83582,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1800,
+              2100,
               0,
               0,
               0,
@@ -83700,7 +83700,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              400,
+              500,
               0,
               0,
               0,
@@ -83725,7 +83725,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1000,
+              1200,
               0,
               0,
               0,
@@ -83750,7 +83750,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1600,
+              1900,
               0,
               0,
               0,
@@ -105460,7 +105460,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              700,
+              1000,
               0,
               0,
               0,
@@ -105491,7 +105491,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1400,
+              1700,
               0,
               0,
               0,
@@ -105522,7 +105522,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              2400,
+              2800,
               0,
               0,
               0,
@@ -119526,7 +119526,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              400,
+              700,
               0,
               0,
               0,
@@ -119818,7 +119818,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              400,
+              700,
               0,
               0,
               0,
@@ -120017,7 +120017,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              400,
+              700,
               0,
               0,
               0,
@@ -131681,7 +131681,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1000,
+              300,
               0,
               0,
               0,
@@ -131712,7 +131712,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1350,
+              650,
               0,
               0,
               0,
@@ -182236,22 +182236,10 @@
         ],
         "actions": [
           {
-            "actionType": "modify_critical_ratio",
-            "actorType": "target",
-            "args": [
-              10000,
-              0,
-              0,
-              0,
-              0,
-              0
-            ]
-          },
-          {
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              4700,
+              10000,
               0,
               0,
               0,
@@ -182341,22 +182329,10 @@
         ],
         "actions": [
           {
-            "actionType": "modify_critical_ratio",
-            "actorType": "target",
-            "args": [
-              10000,
-              0,
-              0,
-              0,
-              0,
-              0
-            ]
-          },
-          {
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              5000,
+              10400,
               0,
               0,
               0,
@@ -187656,7 +187632,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              800,
+              900,
               0,
               0,
               0,
@@ -187681,7 +187657,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1600,
+              1800,
               0,
               0,
               0,
@@ -213838,7 +213814,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              2500,
+              6000,
               0,
               0,
               0,
@@ -213907,37 +213883,6 @@
             "actorType": "target",
             "args": [
               2000,
-              0,
-              0,
-              0,
-              0,
-              0
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  "3457070": {
-    "id": 3457070,
-    "effects": [
-      {
-        "desc": null,
-        "cooldown": 0,
-        "ratio": 10000,
-        "conditions": [
-          {
-            "conditionType": "abnormal_move_immune",
-            "actorType": "target",
-            "arg": 0
-          }
-        ],
-        "actions": [
-          {
-            "actionType": "modify_critical_ratio",
-            "actorType": "target",
-            "args": [
-              10000,
               0,
               0,
               0,
@@ -217218,41 +217163,10 @@
         ],
         "actions": [
           {
-            "actionType": "modify_damage_when_critical",
+            "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              2000,
-              0,
-              0,
-              0,
-              0,
-              0
-            ]
-          }
-        ]
-      }
-    ]
-  },
-  "3341101": {
-    "id": 3341101,
-    "effects": [
-      {
-        "desc": null,
-        "cooldown": 0,
-        "ratio": 10000,
-        "conditions": [
-          {
-            "conditionType": "skill_identity_category",
-            "actorType": "caster",
-            "arg": 17
-          }
-        ],
-        "actions": [
-          {
-            "actionType": "modify_critical_ratio",
-            "actorType": "target",
-            "args": [
-              -2000,
+              700,
               0,
               0,
               0,
@@ -246225,7 +246139,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1000,
+              1100,
               0,
               0,
               0,
@@ -246250,7 +246164,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              1500,
+              1700,
               0,
               0,
               0,
@@ -333573,7 +333487,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              10000,
+              13000,
               0,
               0,
               0,
@@ -333604,7 +333518,7 @@
             "actionType": "modify_damage",
             "actorType": "target",
             "args": [
-              20000,
+              26000,
               0,
               0,
               0,

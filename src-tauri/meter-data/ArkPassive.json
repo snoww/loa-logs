@@ -12548,7 +12548,7 @@
     "levels": {
       "1": {
         "name": "Blunt Thorn",
-        "desc": "Evolution-Type Damage +<FONT COLOR='#99ff99'>7.5%</font>. Crit Rate is capped at a maximum of <FONT COLOR='#ff9999'>80%</font>. When attacking, <FONT COLOR='#99ff99'>125%</font> of the total amount of Crit Rate above the cap is converted to Evolution-Type Damage. Evolution-Type Damage from this node is capped at <FONT COLOR='#99ff99'>52.5%</font>.",
+        "desc": "Evolution-Type Damage +<FONT COLOR='#99ff99'>9.5%</font>. Crit Rate is capped at a maximum of <FONT COLOR='#ff9999'>80%</font>. When attacking, <FONT COLOR='#99ff99'>120%</font> of the total amount of Crit Rate above the cap is converted to Evolution-Type Damage.",
         "icon": "ark_passive_evolution_20.png",
         "level": 1,
         "addons": [
@@ -12564,7 +12564,7 @@
             "type": "stat",
             "statType": "evolution_dam_rate",
             "keyIndex": 0,
-            "keyValue": 750,
+            "keyValue": 950,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           }
@@ -12572,7 +12572,7 @@
       },
       "2": {
         "name": "Blunt Thorn",
-        "desc": "Evolution-Type Damage +<FONT COLOR='#99ff99'>15%</font>. Crit Rate is capped at a maximum of <FONT COLOR='#ff9999'>80%</font>. When attacking, <FONT COLOR='#99ff99'>150%</font> of the total amount of Crit Rate above the cap is converted to Evolution-Type Damage. Evolution-Type Damage from this node is capped at <FONT COLOR='#99ff99'>75%</font>.",
+        "desc": "Evolution-Type Damage +<FONT COLOR='#99ff99'>19%</font>. Crit Rate is capped at a maximum of <FONT COLOR='#ff9999'>80%</font>. When attacking, <FONT COLOR='#99ff99'>140%</font> of the total amount of Crit Rate above the cap is converted to Evolution-Type Damage.",
         "icon": "ark_passive_evolution_20.png",
         "level": 2,
         "addons": [
@@ -12588,7 +12588,7 @@
             "type": "stat",
             "statType": "evolution_dam_rate",
             "keyIndex": 0,
-            "keyValue": 1500,
+            "keyValue": 1900,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           }
@@ -20580,7 +20580,7 @@
     "levels": {
       "1": {
         "name": "Piercing Fatal Blow",
-        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>, and Crit Rate +<FONT COLOR='#99ff99'>100%</FONT>. Damage to foes -<FONT COLOR='#ff9999'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345800/> /100) />%</FONT>.",
+        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>. Every attack is a Crit Hit with +<FONT COLOR='#99ff99'><$CALC_COMMA %1 <$TABLE_ADDONSKILLFEATURE Param3 2345800/> /100/>%</FONT> Damage for each <FONT COLOR='#99ff99'>1%</FONT> Crit Rate. Damage to foes +<FONT COLOR='#ff9999'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345800/> /100) />%</FONT>.",
         "icon": "ark_passive_lm_11.png",
         "level": 1,
         "addons": [
@@ -20604,7 +20604,7 @@
       },
       "2": {
         "name": "Piercing Fatal Blow",
-        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>, and Crit Rate +<FONT COLOR='#99ff99'>100%</FONT>. Damage to foes +<FONT COLOR='#99ff99'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345801/> /100) />%</FONT>.",
+        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>. Every attack is a Crit Hit with +<FONT COLOR='#99ff99'><$CALC_COMMA %1 <$TABLE_ADDONSKILLFEATURE Param3 2345800/> /100/>%</FONT> Damage for each <FONT COLOR='#99ff99'>1%</FONT> Crit Rate. Damage to foes +<FONT COLOR='#99ff99'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345801/> /100) />%</FONT>.",
         "icon": "ark_passive_lm_11.png",
         "level": 2,
         "addons": [
@@ -20628,7 +20628,7 @@
       },
       "3": {
         "name": "Piercing Fatal Blow",
-        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>, and Crit Rate +<FONT COLOR='#99ff99'>100%</FONT>. Damage to foes +<FONT COLOR='#99ff99'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345802/> /100) />%</FONT>.",
+        "desc": "Dash Attack Range of Deadly Red Dragon +<FONT COLOR='#99ff99'>4 meters</FONT>. Every attack is a Crit Hit with +<FONT COLOR='#99ff99'><$CALC_COMMA %1 <$TABLE_ADDONSKILLFEATURE Param3 2345800/> /100/>%</FONT> Damage for each <FONT COLOR='#99ff99'>1%</FONT> Crit Rate. Damage to foes +<FONT COLOR='#99ff99'><$CALC %1 (<$TABLE_COMBATEFFECT Action0ArgA 2345802/> /100) />%</FONT>.",
         "icon": "ark_passive_lm_11.png",
         "level": 3,
         "addons": [
@@ -32958,7 +32958,7 @@
     "levels": {
       "1": {
         "name": "Dead Center",
-        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>40%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
+        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>50%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
         "icon": "ark_passive_dhf_9.png",
         "level": 1,
         "addons": [
@@ -32982,7 +32982,7 @@
       },
       "2": {
         "name": "Dead Center",
-        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>80%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
+        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>100%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
         "icon": "ark_passive_dhf_9.png",
         "level": 2,
         "addons": [
@@ -33006,7 +33006,7 @@
       },
       "3": {
         "name": "Dead Center",
-        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>120%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
+        "desc": "Use the Rose Blossom Skill to fully consume the Quick Scope effect. Damage to foes increases up to <FONT COLOR='#99ff99'>150%</FONT> depending on number of stacks. Adds <FONT COLOR='#ffff99'>1</FONT> Rifle Skill slot.",
         "icon": "ark_passive_dhf_9.png",
         "level": 3,
         "addons": [
@@ -36559,7 +36559,7 @@
     "levels": {
       "1": {
         "name": "Whispers of the Empress",
-        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>6%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>2%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
+        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>10%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>2%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
         "icon": "ark_passive_01_23.png",
         "level": 1,
         "addons": [
@@ -36567,7 +36567,7 @@
             "type": "skill_group_damage",
             "statType": "none",
             "keyIndex": 2190902,
-            "keyValue": 600,
+            "keyValue": 1000,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           },
@@ -36591,7 +36591,7 @@
       },
       "2": {
         "name": "Whispers of the Empress",
-        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>13%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>4%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
+        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>17%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>4%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
         "icon": "ark_passive_01_23.png",
         "level": 2,
         "addons": [
@@ -36599,7 +36599,7 @@
             "type": "skill_group_damage",
             "statType": "none",
             "keyIndex": 2190902,
-            "keyValue": 1300,
+            "keyValue": 1700,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           },
@@ -36623,7 +36623,7 @@
       },
       "3": {
         "name": "Whispers of the Empress",
-        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>20%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>6%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
+        "desc": "Ruin Skill Damage +<FONT COLOR='#99ff99'>25%</FONT>. Normal Skill and Stacking Skill Cooldown -<FONT COLOR='#99ff99'>6%</FONT>. On landing Ruin Skill on foes with 4 or more stacks, Atk. Speed +<FONT COLOR='#99ff99'>8%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
         "icon": "ark_passive_01_23.png",
         "level": 3,
         "addons": [
@@ -36631,7 +36631,7 @@
             "type": "skill_group_damage",
             "statType": "none",
             "keyIndex": 2190902,
-            "keyValue": 2000,
+            "keyValue": 2500,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           },
@@ -43374,7 +43374,7 @@
     "levels": {
       "1": {
         "name": "Brand Enhancement",
-        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>.",
+        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'><$CALC %1 <$TABLE_SKILLBUFF Duration 310526/>/1000/>s</FONT>.",
         "icon": "ark_passive_yy_6.png",
         "level": 1,
         "addons": [
@@ -43398,7 +43398,7 @@
       },
       "2": {
         "name": "Brand Enhancement",
-        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 2/>/100 />%</FONT>.",
+        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'><$CALC %1 <$TABLE_SKILLBUFF Duration 310526/>/1000/>s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 2/>/100 />%</FONT>.",
         "icon": "ark_passive_yy_6.png",
         "level": 2,
         "addons": [
@@ -43430,7 +43430,7 @@
       },
       "3": {
         "name": "Brand Enhancement",
-        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 3/>/100 />%</FONT>.",
+        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'><$CALC %1 <$TABLE_SKILLBUFF Duration 310526/>/1000/>s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 3/>/100 />%</FONT>.",
         "icon": "ark_passive_yy_6.png",
         "level": 3,
         "addons": [
@@ -43462,7 +43462,7 @@
       },
       "4": {
         "name": "Brand Enhancement",
-        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 4/>/100 />%</FONT>.",
+        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'><$CALC %1 <$TABLE_SKILLBUFF Duration 310526/>/1000/>s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 4/>/100 />%</FONT>.",
         "icon": "ark_passive_yy_6.png",
         "level": 4,
         "addons": [
@@ -43494,7 +43494,7 @@
       },
       "5": {
         "name": "Brand Enhancement",
-        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'>6s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 5/>/100 />%</FONT>.",
+        "desc": "Using Moonfall, Sunrise, or Rising Moon inflicts an Ink Brand on foes within <FONT COLOR='#ffff99'>12 meters</FONT>. Damage +<FONT COLOR='#99ff99'>10%</FONT> for <FONT COLOR='#ffff99'><$CALC %1 <$TABLE_SKILLBUFF Duration 310526/>/1000/>s</FONT>. Brand Power +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_ArkPassiveOption AddonOptionValue2 2310400 5/>/100 />%</FONT>.",
         "icon": "ark_passive_yy_6.png",
         "level": 5,
         "addons": [
@@ -50967,7 +50967,7 @@
             "type": "stat",
             "statType": "skill_damage_sub_rate_1",
             "keyIndex": 0,
-            "keyValue": 170,
+            "keyValue": 350,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           },
@@ -50999,7 +50999,7 @@
             "type": "stat",
             "statType": "skill_damage_sub_rate_1",
             "keyIndex": 0,
-            "keyValue": 340,
+            "keyValue": 700,
             "includeEffectNodeId": 0,
             "excludeEffectNodeId": 0
           },

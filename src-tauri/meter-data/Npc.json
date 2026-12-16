@@ -64059,46 +64059,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1580
   },
-  "860051": {
-    "id": 860051,
-    "name": "Soft Bean Egg Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860052": {
-    "id": 860052,
-    "name": "Soft Bean Chewy Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860053": {
-    "id": 860053,
-    "name": "Soft Bean Bead Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860054": {
-    "id": 860054,
-    "name": "Soft Bean Round Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
   "860100": {
     "id": 860100,
     "name": "Phantom Legion Pawn",
@@ -64245,26 +64205,6 @@
     "grade": "normal",
     "type": "monster",
     "species": "devil",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860151": {
-    "id": 860151,
-    "name": "Soft Bean Pink Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860152": {
-    "id": 860152,
-    "name": "Soft Bean Green Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
     "hpBars": 1,
     "staggerPoints": 0,
     "balanceLevel": 1580
@@ -64509,36 +64449,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1580
   },
-  "860251": {
-    "id": 860251,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860252": {
-    "id": 860252,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
-  "860253": {
-    "id": 860253,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
   "860300": {
     "id": 860300,
     "name": "Phantom Legion Rook",
@@ -64709,16 +64619,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1580
   },
-  "860351": {
-    "id": 860351,
-    "name": "Soft Bean Shiny Rainbow Sweetcake",
-    "grade": "seed",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1580
-  },
   "860500": {
     "id": 860500,
     "name": "Allied Forces Ether Elemental",
@@ -64749,46 +64649,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1730
   },
-  "901901": {
-    "id": 901901,
-    "name": "Soft Bean Egg Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "901902": {
-    "id": 901902,
-    "name": "Soft Bean Chewy Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "901903": {
-    "id": 901903,
-    "name": "Soft Bean Bead Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "901904": {
-    "id": 901904,
-    "name": "Soft Bean Round Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
   "902001": {
     "id": 902001,
     "name": "Abyssal Remnant",
@@ -64805,46 +64665,6 @@
     "grade": "underling",
     "type": "monster",
     "species": "insect",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "902901": {
-    "id": 902901,
-    "name": "Soft Bean Egg Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "902902": {
-    "id": 902902,
-    "name": "Soft Bean Chewy Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "902903": {
-    "id": 902903,
-    "name": "Soft Bean Bead Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "902904": {
-    "id": 902904,
-    "name": "Soft Bean Round Rice Cake",
-    "grade": "underling",
-    "type": "monster",
-    "species": "spirit",
     "hpBars": 1,
     "staggerPoints": 0,
     "balanceLevel": 1730
@@ -64869,26 +64689,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1730
   },
-  "903901": {
-    "id": 903901,
-    "name": "Soft Bean Pink Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "903902": {
-    "id": 903902,
-    "name": "Soft Bean Green Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
   "904001": {
     "id": 904001,
     "name": "Abyssal Remnant",
@@ -64905,26 +64705,6 @@
     "grade": "normal",
     "type": "monster",
     "species": "devil",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "904901": {
-    "id": 904901,
-    "name": "Soft Bean Pink Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "904902": {
-    "id": 904902,
-    "name": "Soft Bean Green Flower Sweetcake",
-    "grade": "normal",
-    "type": "monster",
-    "species": "spirit",
     "hpBars": 1,
     "staggerPoints": 0,
     "balanceLevel": 1730
@@ -64979,36 +64759,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1730
   },
-  "905901": {
-    "id": 905901,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "905902": {
-    "id": 905902,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "905903": {
-    "id": 905903,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
   "906001": {
     "id": 906001,
     "name": "Abyssal Remnant",
@@ -65059,36 +64809,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1730
   },
-  "906901": {
-    "id": 906901,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "906902": {
-    "id": 906902,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "906903": {
-    "id": 906903,
-    "name": "Soft Bean Plump Tricolor Sweetcake",
-    "grade": "named",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
   "907001": {
     "id": 907001,
     "name": "Abyssal Remnant",
@@ -65129,16 +64849,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1730
   },
-  "907901": {
-    "id": 907901,
-    "name": "Soft Bean Shiny Rainbow Sweetcake",
-    "grade": "seed",
-    "type": "monster",
-    "species": "spirit",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
   "908001": {
     "id": 908001,
     "name": "Abyssal Remnant",
@@ -65175,16 +64885,6 @@
     "grade": "seed",
     "type": "monster",
     "species": "humanoid",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1730
-  },
-  "908901": {
-    "id": 908901,
-    "name": "Soft Bean Shiny Rainbow Sweetcake",
-    "grade": "seed",
-    "type": "monster",
-    "species": "spirit",
     "hpBars": 1,
     "staggerPoints": 0,
     "balanceLevel": 1730
@@ -179179,16 +178879,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1680
   },
-  "59069": {
-    "id": 59069,
-    "name": "Balthorr",
-    "grade": "normal",
-    "type": "monster",
-    "species": "none",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1720
-  },
   "59070": {
     "id": 59070,
     "name": "Shandi",
@@ -179219,16 +178909,6 @@
     "staggerPoints": 0,
     "balanceLevel": 1680
   },
-  "59081": {
-    "id": 59081,
-    "name": "Shandi",
-    "grade": "normal",
-    "type": "monster",
-    "species": "none",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1720
-  },
   "58802": {
     "id": 58802,
     "name": "Bastian",
@@ -179258,16 +178938,6 @@
     "hpBars": 1,
     "staggerPoints": 0,
     "balanceLevel": 1680
-  },
-  "58807": {
-    "id": 58807,
-    "name": "Bastian",
-    "grade": "normal",
-    "type": "monster",
-    "species": "none",
-    "hpBars": 1,
-    "staggerPoints": 0,
-    "balanceLevel": 1720
   },
   "59032": {
     "id": 59032,
@@ -184002,6 +183672,46 @@
   "10005412": {
     "id": 10005412,
     "name": "Mokoranger Blue",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10005700": {
+    "id": 10005700,
+    "name": "Brave General Moko",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10005701": {
+    "id": 10005701,
+    "name": "Courageous General Moko",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10005710": {
+    "id": 10005710,
+    "name": "Brave General Moko",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10005711": {
+    "id": 10005711,
+    "name": "Courageous General Moko",
     "grade": "underling",
     "type": "pet",
     "species": "none",
@@ -191422,6 +191132,106 @@
   "10107613": {
     "id": 10107613,
     "name": "Aurora Hip Moko",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107900": {
+    "id": 10107900,
+    "name": "Home Alone Again Coocoo",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107901": {
+    "id": 10107901,
+    "name": "Childish Neighbor Cooper",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107902": {
+    "id": 10107902,
+    "name": "Vicious Santa Coolaus",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107903": {
+    "id": 10107903,
+    "name": "Forlorn Rudolph Coopy",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107904": {
+    "id": 10107904,
+    "name": "Disguised Phantom Thief Coopin",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107910": {
+    "id": 10107910,
+    "name": "Home Alone Again Coocoo",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107911": {
+    "id": 10107911,
+    "name": "Childish Neighbor Cooper",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107912": {
+    "id": 10107912,
+    "name": "Vicious Santa Coolaus",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107913": {
+    "id": 10107913,
+    "name": "Forlorn Rudolph Coopy",
+    "grade": "underling",
+    "type": "pet",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "10107914": {
+    "id": 10107914,
+    "name": "Disguised Phantom Thief Coopin",
     "grade": "underling",
     "type": "pet",
     "species": "none",
@@ -273069,6 +272879,176 @@
     "staggerPoints": 0,
     "balanceLevel": 0
   },
+  "52202": {
+    "id": 52202,
+    "name": "Lucy",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52203": {
+    "id": 52203,
+    "name": "Adrian",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52204": {
+    "id": 52204,
+    "name": "Anthony",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52205": {
+    "id": 52205,
+    "name": "Prad",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52206": {
+    "id": 52206,
+    "name": "Soren",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52207": {
+    "id": 52207,
+    "name": "Taktome",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52209": {
+    "id": 52209,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52210": {
+    "id": 52210,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52211": {
+    "id": 52211,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52212": {
+    "id": 52212,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52213": {
+    "id": 52213,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52214": {
+    "id": 52214,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52215": {
+    "id": 52215,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52216": {
+    "id": 52216,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52217": {
+    "id": 52217,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52218": {
+    "id": 52218,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52219": {
+    "id": 52219,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
   "52220": {
     "id": 52220,
     "name": null,
@@ -273299,6 +273279,36 @@
     "staggerPoints": 0,
     "balanceLevel": 0
   },
+  "52243": {
+    "id": 52243,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52244": {
+    "id": 52244,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "wild_beast",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52245": {
+    "id": 52245,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
   "52246": {
     "id": 52246,
     "name": "Moko Village Signboard",
@@ -273402,6 +273412,106 @@
   "52256": {
     "id": 52256,
     "name": "Luterran Noble",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52257": {
+    "id": 52257,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52258": {
+    "id": 52258,
+    "name": "Small Empty Bottle",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52283": {
+    "id": 52283,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52284": {
+    "id": 52284,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52285": {
+    "id": 52285,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52286": {
+    "id": 52286,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52287": {
+    "id": 52287,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52288": {
+    "id": 52288,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52289": {
+    "id": 52289,
+    "name": "Lucy's Fan",
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52290": {
+    "id": 52290,
+    "name": "Hope",
     "grade": "normal",
     "type": "townsfolk",
     "species": "humanoid",
@@ -274275,6 +274385,96 @@
     "grade": "normal",
     "type": "townsfolk",
     "species": "insect",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52657": {
+    "id": 52657,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52658": {
+    "id": 52658,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52659": {
+    "id": 52659,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52660": {
+    "id": 52660,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52661": {
+    "id": 52661,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52662": {
+    "id": 52662,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52663": {
+    "id": 52663,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52664": {
+    "id": 52664,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "52665": {
+    "id": 52665,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
     "hpBars": 0,
     "staggerPoints": 0,
     "balanceLevel": 0
@@ -293539,6 +293739,206 @@
     "staggerPoints": 950,
     "balanceLevel": 500
   },
+  "85561": {
+    "id": 85561,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85562": {
+    "id": 85562,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85563": {
+    "id": 85563,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85564": {
+    "id": 85564,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85565": {
+    "id": 85565,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85566": {
+    "id": 85566,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85567": {
+    "id": 85567,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85568": {
+    "id": 85568,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85569": {
+    "id": 85569,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85570": {
+    "id": 85570,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85571": {
+    "id": 85571,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85572": {
+    "id": 85572,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85573": {
+    "id": 85573,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85574": {
+    "id": 85574,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85575": {
+    "id": 85575,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85576": {
+    "id": 85576,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85577": {
+    "id": 85577,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85578": {
+    "id": 85578,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85579": {
+    "id": 85579,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "85580": {
+    "id": 85580,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
   "85581": {
     "id": 85581,
     "name": "Logging Worker",
@@ -296095,6 +296495,106 @@
     "grade": "normal",
     "type": "townsfolk",
     "species": "none",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60516": {
+    "id": 60516,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60517": {
+    "id": 60517,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60518": {
+    "id": 60518,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60519": {
+    "id": 60519,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60520": {
+    "id": 60520,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60521": {
+    "id": 60521,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60522": {
+    "id": 60522,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60523": {
+    "id": 60523,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60524": {
+    "id": 60524,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
+    "hpBars": 0,
+    "staggerPoints": 0,
+    "balanceLevel": 0
+  },
+  "60525": {
+    "id": 60525,
+    "name": null,
+    "grade": "normal",
+    "type": "townsfolk",
+    "species": "humanoid",
     "hpBars": 0,
     "staggerPoints": 0,
     "balanceLevel": 0

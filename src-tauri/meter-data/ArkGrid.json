@@ -82969,7 +82969,7 @@
     "3230700": {
       "id": 3230700,
       "name": "",
-      "desc": "While <FONT COLOR='#bf9ef6'>Destiny: Shockwave</FONT> is active, using Fist of the Wind God activates <FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>.\n<FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>: Chain Destruction Fist Crit Rate +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3230701/> /100 />%</FONT> and Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action1ArgA 3230701/> /100 />%</FONT>.",
+      "desc": "While <FONT COLOR='#bf9ef6'>Destiny: Shockwave</FONT> is active, using Fist of the Wind God activates <FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>.\n<FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>: Chain Destruction Fist Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3230701/> /100 />%</FONT>.",
       "includeEffectNodeId": 2231000,
       "addons": [
         {
@@ -82983,7 +82983,7 @@
     "3230800": {
       "id": 3230800,
       "name": "",
-      "desc": "While <FONT COLOR='#bf9ef6'>Destiny: Shockwave</FONT> is active, using Fist of the Wind God activates <FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>.\n<FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>: Chain Destruction Fist Crit Rate +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3230801/> /100 />%</FONT> and Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action1ArgA 3230801/> /100 />%</FONT>.",
+      "desc": "While <FONT COLOR='#bf9ef6'>Destiny: Shockwave</FONT> is active, using Fist of the Wind God activates <FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>.\n<FONT COLOR='#bf9ef6'>Destiny: Chain Destruction</FONT>: Chain Destruction Fist Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3230801/> /100 />%</FONT>.",
       "includeEffectNodeId": 2231000,
       "addons": [
         {
@@ -86839,7 +86839,7 @@
     "3341100": {
       "id": 3341100,
       "name": "",
-      "desc": "On <FONT COLOR='#bf9ef6'>Destiny</FONT> activation, gain the <FONT COLOR='#bf9ef6'>Destiny: Yeon-Style Spear Technique</FONT> effect.\n<FONT COLOR='#bf9ef6'>Destiny: Yeon-Style Spear Technique</FONT>: Focus Skill Crit Rate -<FONT COLOR='#ff9999'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3341101/> /100 />%</FONT> for <FONT COLOR='#ffff99'><$CALC_COMMA %1 <$TABLE_SKILLBUFF Duration 3341100/>/1000 />s</FONT>. On Focus Skill Crit Hit, Damage to foes +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3341100/> /100 />%</FONT>.",
+      "desc": "On <FONT COLOR='#bf9ef6'>Destiny</FONT> activation, gain the <FONT COLOR='#bf9ef6'>Destiny: Yeon-Style Spear Technique</FONT> effect.\n<FONT COLOR='#bf9ef6'>Destiny: Yeon-Style Spear Technique</FONT>: Focus Skill Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3341100/> /100 />%</FONT> for <FONT COLOR='#ffff99'><$CALC_COMMA %1 <$TABLE_SKILLBUFF Duration 3341100/>/1000 />s</FONT>.",
       "includeEffectNodeId": 2341000,
       "addons": [
         {
@@ -87935,7 +87935,7 @@
     "3346200": {
       "id": 3346200,
       "name": "",
-      "desc": "With Evolving Technique, Red Dragon's Horn Damage -<FONT COLOR='#ff9999'><$CALC %1 <$TABLE_ADDONSKILLFEATURE Param1 3346200/>/>%</FONT>. Crit Rate +<FONT COLOR='#99ff99'>100%</FONT>.",
+      "desc": "With Evolving Technique, Red Dragon's Horn Damage -<FONT COLOR='#ff9999'><$CALC %1 <$TABLE_ADDONSKILLFEATURE Param1 3346200/>/>%</FONT>. Every attack is a Crit Hit with +<FONT COLOR='#99ff99'>0.6%</FONT> Damage for each <FONT COLOR='#99ff99'>1%</FONT> Crit Rate.",
       "includeEffectNodeId": 2341000,
       "addons": [
         {
@@ -87949,7 +87949,7 @@
     "3346300": {
       "id": 3346300,
       "name": "",
-      "desc": "With Evolving Technique, Red Dragon's Horn Damage -<FONT COLOR='#ff9999'><$CALC %1 <$TABLE_ADDONSKILLFEATURE Param1 3346300/>/>%</FONT>. Crit Rate +<FONT COLOR='#99ff99'>100%</FONT>. Focus Skill Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3346300/>/100/>%</FONT>.",
+      "desc": "With Evolving Technique, Red Dragon's Horn Damage -<FONT COLOR='#ff9999'><$CALC %1 <$TABLE_ADDONSKILLFEATURE Param1 3346300/>/>%</FONT>. Every attack is a Crit Hit with +<FONT COLOR='#99ff99'>0.6%</FONT> Damage for each <FONT COLOR='#99ff99'>1%</FONT> Crit Rate. Focus Skill Damage +<FONT COLOR='#99ff99'><$CALC %1 <$TABLE_COMBATEFFECT Action0ArgA 3346300/>/100/>%</FONT>.",
       "includeEffectNodeId": 2341000,
       "addons": [
         {
