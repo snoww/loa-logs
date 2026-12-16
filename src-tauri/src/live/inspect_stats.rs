@@ -93,6 +93,7 @@ struct ResolvedItemBalanceLevel {
     hone_adjusted: u32,
     advanced_balance_level_delta: u32,
     balance_level: u32,
+    bonus_mult: f64,
 }
 
 pub fn derive_inspect_stats(result: &PKTPCInspectResult) -> InspectDerivedStats {
@@ -224,8 +225,19 @@ fn apply_item(
                 .map(|advanced| advanced.b_0.max(advanced.b_1))
         })
         .unwrap_or_default();
-    let resolved_balance_level =
-        resolve_item_balance_level(item_definition, hone_level, advanced_honing_level);
+    let amplification = if item_definition.item_amplification_base_id == 0 {
+        None
+    } else {
+        EXTERNAL_ITEM_AMPLIFICATION_BASE_DATA
+            .get(&item_definition.item_amplification_base_id)
+            .and_then(|base| base.levels.get(&u32::from(advanced_honing_level)))
+    };
+    let resolved_balance_level = resolve_item_balance_level(
+        item_definition,
+        hone_level,
+        advanced_honing_level,
+        amplification,
+    );
     item_debug.raw_hone_level = hone_level;
     item_debug.advanced_honing_level = advanced_honing_level;
     item_debug.is_sidereal_weapon = item_definition.grade.eq_ignore_ascii_case("esther");
@@ -289,15 +301,7 @@ fn apply_item(
             .push("skipped_extended_item_parse".to_string());
     }
 
-    let mut bonus_mult = 1.0;
-    if advanced_honing_level > 0
-        && item_definition.item_amplification_base_id != 0
-        && let Some(level) = EXTERNAL_ITEM_AMPLIFICATION_BASE_DATA
-            .get(&item_definition.item_amplification_base_id)
-            .and_then(|base| base.levels.get(&(advanced_honing_level as u32)))
-    {
-        bonus_mult += level.stage_bonus_stat_rate as f64 / 10000.0;
-    }
+    let bonus_mult = resolved_balance_level.bonus_mult;
     item_debug.bonus_mult = bonus_mult;
 
     if item_definition.level_option_id != 0
@@ -578,6 +582,9 @@ fn apply_ark_grid_with_data(
 
         for gem_entry in gem_entries.iter().filter(|entry| entry.enabled != 0) {
             for gem_value in &gem_entry.values {
+                if gem_value.rank == 0 {
+                    continue;
+                }
                 let Some(levels) = gem_levels.get(&gem_value.option_id) else {
                     continue;
                 };
@@ -988,6 +995,7 @@ fn resolve_item_balance_level(
     item_definition: &crate::models::ExternalItemData,
     hone_level: u16,
     advanced_honing_level: u8,
+    amplification: Option<&crate::models::ExternalItemAmplificationLevel>,
 ) -> ResolvedItemBalanceLevel {
     let hone_adjusted = u32::from(hone_level.saturating_sub(SIDEREAL_WEAPON_HONE_MIN));
     let base_balance_level = if item_definition.grade.eq_ignore_ascii_case("esther")
@@ -1004,14 +1012,13 @@ fn resolve_item_balance_level(
         hone_adjusted,
         advanced_balance_level_delta: 0,
         balance_level: base_balance_level,
+        bonus_mult: 1.0,
     };
 
-    if item_definition.item_amplification_base_id != 0
-        && advanced_honing_level > 0
-        && let Some(item_amp_base) =
-            EXTERNAL_ITEM_AMPLIFICATION_BASE_DATA.get(&item_definition.item_amplification_base_id)
-        && let Some(level) = item_amp_base.levels.get(&(advanced_honing_level as u32))
-    {
+    if let Some(level) = amplification {
+        if advanced_honing_level > 0 && level.stage_bonus_stat_rate > 0 {
+            resolved.bonus_mult += level.stage_bonus_stat_rate as f64 / 10000.0;
+        }
         resolved.advanced_balance_level_delta = level.balance_level.max(0) as u32;
         resolved.balance_level = resolved
             .balance_level
@@ -1266,6 +1273,25 @@ mod code_port_tests {
     use crate::live::player_stats::PlayerStats;
     use crate::live::test_data::{GEM_ITEM_ID, POINT_ABILITY_ID, POINT_ABILITY_SKILL_ID};
     use meter_defs::defs::{GemItemOption, ItemDataTyped};
+
+    #[test]
+    fn honing_uses_the_balance_delta_but_only_positive_stage_bonuses() {
+        let item = crate::models::ExternalItemData {
+            balance_level: 1600,
+            item_amplification_base_id: 1,
+            ..Default::default()
+        };
+        for (stage, rate, expected) in [(0, 500, 1.0), (1, -500, 1.0), (1, 0, 1.0), (1, 500, 1.05)]
+        {
+            let level = crate::models::ExternalItemAmplificationLevel {
+                balance_level: 3,
+                stage_bonus_stat_rate: rate,
+            };
+            let resolved = resolve_item_balance_level(&item, 102, stage, Some(&level));
+            assert_eq!(resolved.balance_level, 1613);
+            assert_eq!(resolved.bonus_mult, expected);
+        }
+    }
 
     #[test]
     fn base_damage_addend_quality_lines_survive_snapshot_refresh_without_double_counting() {
@@ -1630,6 +1656,27 @@ mod ark_grid_port_tests {
             &mut derived,
             &core_data(5),
             &gem_levels,
+        );
+        assert_eq!(derived.ally_attack_power_power, 0.125);
+    }
+
+    #[test]
+    fn rank_zero_cannot_grant_a_gem_bonus_even_with_a_matching_row() {
+        let mut result = inspect(21, 1, 5);
+        result.ark_grid_cores.core_entries[0][0].values[0].rank = 0;
+        let level = ExternalArkGridGemLevel {
+            level: 0,
+            addon_type: "attack_power_amplify_multiplier".to_string(),
+            addon_value: 125,
+            ..Default::default()
+        };
+        let mut derived = InspectDerivedStats::default();
+        apply_ark_grid_with_data(
+            &result,
+            &HashMap::new(),
+            &mut derived,
+            &core_data(5),
+            &HashMap::from([(41, vec![level])]),
         );
         assert_eq!(derived.ally_attack_power_power, 0.125);
     }

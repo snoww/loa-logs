@@ -8,7 +8,7 @@ use crate::live::entity_tracker::{
     Entity, EntityTracker, InspectSnapshot, SkillRuntimeData, entity_owns_status_effect,
 };
 use crate::live::player_stats::{
-    PlayerStats, STAT_PRIORITY_DEFAULT, STAT_PRIORITY_SUPPORT, StatSource,
+    HitCritMetrics, PlayerStats, STAT_PRIORITY_DEFAULT, STAT_PRIORITY_SUPPORT, StatSource,
     defense_reduction_multiplier,
 };
 use crate::live::status_tracker::{StatusEffectDetails, identity_stat_key};
@@ -61,13 +61,6 @@ pub struct HitRdpsResult {
     pub entity_attributions: Vec<HitEntityRdpsAttribution>,
     pub attributions: Vec<HitRdpsAttribution>,
     pub skill_group_attributions: Vec<HitSkillGroupAttribution>,
-}
-
-#[derive(Debug, Clone, Copy)]
-pub struct HitCritMetrics {
-    pub crit_rate_raw: f64,
-    pub crit_rate_capped: f64,
-    pub crit_damage_multiplier: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -209,32 +202,6 @@ enum SourceRole {
 
 pub fn is_dark_grenade_buff(status_effect_id: u32) -> bool {
     matches!(status_effect_id, 32240 | 32246)
-}
-
-fn get_hit_crit_metrics(
-    stats: &PlayerStats,
-    damage_type: u8,
-    can_crit: bool,
-) -> Option<HitCritMetrics> {
-    if !can_crit {
-        return None;
-    }
-
-    let crit_rate_raw = stats.critical_hit_rate.value();
-    let crit_rate_capped = crit_rate_raw.min(stats.critical_hit_rate_cap);
-    let crit_damage_multiplier = (1.0 + stats.critical_damage_rate.value())
-        * (1.0 + stats.critical_damage_rate_2.value())
-        * (1.0
-            + if damage_type == 0 {
-                stats.physical_critical_damage_amplify.value()
-            } else {
-                stats.magical_critical_damage_amplify.value()
-            });
-    Some(HitCritMetrics {
-        crit_rate_raw,
-        crit_rate_capped,
-        crit_damage_multiplier,
-    })
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -562,6 +529,7 @@ pub fn analyze_hit_rdps(
     skill_effect_id: u32,
     hit_option: &HitOption,
     hit_flag: &HitFlag,
+    critical_tier: Option<u8>,
     damage_attr: Option<u8>,
     damage_type: u8,
     is_hyper_awakening: bool,
@@ -662,6 +630,7 @@ pub fn analyze_hit_rdps(
         attacker_context.entity_id,
         attacker_context.class_id,
     );
+    stats.observed_critical_tier = critical_tier;
     let target_stagger = super::npc_windows::stagger_state(se_on_target);
     let enabled = !is_hyper_awakening && is_affected_by_buffs && target.npc_id != 0;
     let domination = if enabled && target_stagger == super::npc_windows::Signal::Active {
@@ -826,7 +795,11 @@ pub fn analyze_hit_rdps(
     } else {
         None
     };
-    let crit_metrics = get_hit_crit_metrics(&stats, damage_type, can_crit);
+    let crit_metrics = if can_crit {
+        stats.hit_crit_metrics(damage, hit_flag, damage_type)
+    } else {
+        None
+    };
 
     let total_attack_power = stats
         .calculate_final_attack_power(
@@ -1172,6 +1145,7 @@ mod npc_windows_integration_tests {
             &HitOption::NONE,
             &HitFlag::NORMAL,
             None,
+            None,
             0,
             hyper,
             false,
@@ -1412,6 +1386,7 @@ mod npc_windows_integration_tests {
                     0,
                     &HitOption::NONE,
                     &HitFlag::NORMAL,
+                    None,
                     None,
                     0,
                     false,
@@ -5386,6 +5361,8 @@ mod tests {
     const POTION_ID: u64 = 0xFFFF_FFFF_3238_0000;
 
     struct HitOptions {
+        hit_flag: HitFlag,
+        critical_tier: Option<u8>,
         attribute: bool,
         other_attack_power: f64,
         raid_captain: bool,
@@ -5399,6 +5376,8 @@ mod tests {
         fn default() -> Self {
             Self {
                 // Tests pin the attribution switch themselves; the shipped value is not a requirement here.
+                hit_flag: HitFlag::NORMAL,
+                critical_tier: None,
                 attribute: true,
                 other_attack_power: 0.0,
                 raid_captain: false,
@@ -5472,7 +5451,8 @@ mod tests {
             0,
             options.skill_effect_id,
             &HitOption::NONE,
-            &HitFlag::NORMAL,
+            &options.hit_flag,
+            options.critical_tier,
             None,
             0,
             options.hyper,
@@ -5486,6 +5466,35 @@ mod tests {
             NpcDamageAttribution::DAMAGE_TAKEN,
             options.attribute,
         )
+    }
+
+    #[test]
+    fn critical_tier_reaches_live_and_buffered_hit_analysis() {
+        use crate::models::DamageData;
+        for buffered in [false, true] {
+            for hit_flag in [HitFlag::CRITICAL, HitFlag::DOT_CRITICAL] {
+                let event = meter_defs::defs::SkillDamageEvent {
+                    critical_tier: Some(3),
+                    has_critical_tier: 1,
+                    damage: 40000,
+                    ..Default::default()
+                };
+                let hit = DamageData::from_event(0, 0, &event);
+                let result = run_hit_with_options(
+                    1,
+                    hit.damage,
+                    &[],
+                    HitOptions {
+                        buffered,
+                        hit_flag,
+                        critical_tier: hit.critical_tier,
+                        ..Default::default()
+                    },
+                );
+                let crit = result.crit_metrics.unwrap();
+                assert_eq!((crit.without_crit, crit.all_crit), (10000, 40000));
+            }
+        }
     }
 
     #[test]

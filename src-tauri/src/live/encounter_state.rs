@@ -8,9 +8,9 @@ use crate::database::models::InsertEncounterArgs;
 use crate::database::repository::compute_support_buffs;
 use crate::live::entity_tracker::AppliedInspectResult;
 use crate::live::entity_tracker::{Entity, EntityTracker, SkillOptionSnapshot};
-use crate::live::player_stats::PlayerStats;
+use crate::live::player_stats::{HitCritMetrics, PlayerStats};
 use crate::live::rdps::{
-    HitCritMetrics, HitEntityRdpsAttribution, HitRdpsOutcome, HitRdpsResult, HitStatDamageMetrics,
+    HitEntityRdpsAttribution, HitRdpsOutcome, HitRdpsResult, HitStatDamageMetrics,
     RdpsInvalidReason, analyze_hit_rdps, dump_inherited_dimensional_break_hit_trace,
     effect_provides_passive_stat, evaluate_stats_with_tracked_buffs,
     filter_target_effects_for_attacker, is_identity_skill_buff, resolve_skill_effect_flags,
@@ -95,6 +95,20 @@ struct DamageDataAccumulator {
     casts_: i64,
     skill_casts_: i64,
     skill_to_damage_map_: HashMap<u32, SkillStatsDump>,
+}
+
+impl DamageDataAccumulator {
+    fn record_crit(&mut self, damage: i64, crit: &HitCritMetrics) {
+        self.damage_done_without_crits_ += crit.without_crit;
+        self.damage_done_with_all_crits_ += crit.all_crit;
+        self.damage_done_with_average_crits_ += crit.average;
+        self.damage_done_from_crits_ += damage - crit.without_crit;
+        self.damage_done_variance_ += crit.variance;
+        self.critical_hit_rate_adjusted_damage_raw_ +=
+            (crit.without_crit as f64 * crit.crit_rate_raw) as i64;
+        self.critical_hit_rate_adjusted_damage_raw_capped_ +=
+            (crit.without_crit as f64 * crit.crit_rate_capped) as i64;
+    }
 }
 
 #[derive(Debug, Serialize, Clone, Default)]
@@ -2154,7 +2168,6 @@ impl EncounterState {
         skill_id: u32,
         damage: i64,
         can_crit: bool,
-        is_critical_hit: bool,
         crit_metrics: Option<&HitCritMetrics>,
         stat_damage_metrics: Option<&HitStatDamageMetrics>,
         rdps_result: Option<&HitRdpsResult>,
@@ -2181,42 +2194,8 @@ impl EncounterState {
             entry.damage_done_without_ultimate_awakening_ += damage;
         }
 
-        if let Some(crit_metrics) = crit_metrics
-            && crit_metrics.crit_damage_multiplier > 0.0
-        {
-            let damage_done_without_crits = if is_critical_hit {
-                (damage as f64 / crit_metrics.crit_damage_multiplier) as i64
-            } else {
-                damage
-            };
-            let damage_done_with_all_crits = if is_critical_hit {
-                damage
-            } else {
-                (damage as f64 * crit_metrics.crit_damage_multiplier) as i64
-            };
-            let damage_done_with_expected_crits = (damage_done_without_crits as f64
-                + (damage_done_without_crits as f64
-                    * crit_metrics.crit_rate_capped
-                    * (crit_metrics.crit_damage_multiplier - 1.0)))
-                as i64;
-            let crit_bonus_damage =
-                damage_done_with_all_crits as f64 - damage_done_without_crits as f64;
-            let hit_variance = crit_bonus_damage.powi(2)
-                * crit_metrics.crit_rate_capped
-                * (1.0 - crit_metrics.crit_rate_capped);
-            entry.damage_done_without_crits_ += damage_done_without_crits;
-            entry.damage_done_with_all_crits_ += damage_done_with_all_crits;
-            entry.damage_done_with_average_crits_ += damage_done_with_expected_crits;
-            entry.damage_done_from_crits_ += if is_critical_hit {
-                crit_bonus_damage as i64
-            } else {
-                0
-            };
-            entry.damage_done_variance_ += hit_variance;
-            entry.critical_hit_rate_adjusted_damage_raw_ +=
-                (damage_done_without_crits as f64 * crit_metrics.crit_rate_raw) as i64;
-            entry.critical_hit_rate_adjusted_damage_raw_capped_ +=
-                (damage_done_without_crits as f64 * crit_metrics.crit_rate_capped) as i64;
+        if let Some(crit) = crit_metrics {
+            entry.record_crit(damage, crit);
         }
 
         if let Some(stat_damage_metrics) = stat_damage_metrics {
@@ -4111,6 +4090,7 @@ impl EncounterState {
                     damage_data.skill_effect_id,
                     &hit_option,
                     &hit_flag,
+                    damage_data.critical_tier,
                     damage_data.damage_attribute,
                     damage_data.damage_type,
                     is_hyper_awakening,
@@ -4268,7 +4248,6 @@ impl EncounterState {
                 resolved_skill_id,
                 damage,
                 can_crit,
-                hit_flag == HitFlag::CRITICAL || hit_flag == HitFlag::DOT_CRITICAL,
                 crit_metrics,
                 stat_damage_metrics,
                 rdps_result.clone(),
@@ -4761,7 +4740,6 @@ impl EncounterState {
             skill_id,
             damage,
             can_crit,
-            hit_flag,
             crit_metrics,
             stat_damage_metrics,
             rdps_result,
@@ -4774,7 +4752,6 @@ impl EncounterState {
                 skill_id,
                 damage,
                 can_crit,
-                hit_flag,
                 crit_metrics.as_ref(),
                 stat_damage_metrics.as_ref(),
                 rdps_result.as_ref(),
@@ -5839,6 +5816,32 @@ fn adjusted_extreme_difficulty(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn critical_tier_totals_use_actual_damage_for_luck_and_highest_tier_for_all_crits() {
+        use super::*;
+        use crate::live::player_stats::StatSource;
+        let mut stats = PlayerStats::default();
+        stats.critical_hit_rate.set_self(1.5, StatSource::Test);
+        stats.critical_damage_rate.set_self(1.5, StatSource::Test);
+        stats
+            .critical_damage_rate_2
+            .set_self(0.25, StatSource::Test);
+        let mut totals = DamageDataAccumulator::default();
+        for (tier, damage) in [(1, 25000), (2, 40000)] {
+            stats.observed_critical_tier = Some(tier);
+            let crit = stats
+                .hit_crit_metrics(damage, &HitFlag::CRITICAL, 0)
+                .unwrap();
+            totals.record_crit(damage, &crit);
+        }
+        assert_eq!(totals.damage_done_without_crits_, 16000);
+        assert_eq!(totals.damage_done_from_crits_, 49000);
+        assert_eq!(totals.damage_done_with_all_crits_, 80000);
+        assert_eq!(totals.damage_done_with_average_crits_, 65000);
+        assert_eq!(totals.damage_done_variance_, 112500000.0);
+        assert_eq!(totals.critical_hit_rate_adjusted_damage_raw_capped_, 24000);
+    }
+
     #[test]
     fn deferred_measurement_uses_its_receivers_captured_baseline() {
         use super::*;

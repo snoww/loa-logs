@@ -15,6 +15,7 @@ use std::sync::Arc;
 
 const DAMAGE_ATTR_SLOTS: usize = 8;
 const DEFAULT_CRITICAL_DAMAGE_RATE: f64 = 1.0;
+const DEFAULT_CRITICAL_HIT_RATE_CAP: f64 = 5.0;
 const MOVE_SPEED_ATTACK_SPEED_CAP: f64 = 0.4;
 const DESTROYER_RELEASE_IDENTITY_CATEGORY_ID: &str = "7";
 const DESTROYER_RELEASE_IDENTITY_CATEGORY: &str = "destroyer_release";
@@ -1031,6 +1032,16 @@ enum CompositeOwnership {
     ForceSelf,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct HitCritMetrics {
+    pub crit_rate_raw: f64,
+    pub crit_rate_capped: f64,
+    pub without_crit: i64,
+    pub all_crit: i64,
+    pub average: i64,
+    pub variance: f64,
+}
+
 #[derive(Debug, Clone)]
 pub struct PlayerStats {
     pub owner_id: u64,
@@ -1075,6 +1086,7 @@ pub struct PlayerStats {
     pub spec_bonus_identity_3: StatData,
     pub critical_hit_rate: StatData,
     pub critical_hit_rate_cap: f64,
+    pub observed_critical_tier: Option<u8>,
     pub critical_damage_rate: StatData,
     pub critical_damage_rate_2: StatData,
     pub attack_power_addend: StatData,
@@ -1164,7 +1176,8 @@ impl Default for PlayerStats {
             spec_bonus_identity_2: StatData::default(),
             spec_bonus_identity_3: StatData::default(),
             critical_hit_rate: StatData::default(),
-            critical_hit_rate_cap: 1.0,
+            critical_hit_rate_cap: DEFAULT_CRITICAL_HIT_RATE_CAP,
+            observed_critical_tier: None,
             critical_damage_rate: StatData::default(),
             critical_damage_rate_2: StatData::default(),
             attack_power_addend: StatData::default(),
@@ -1261,6 +1274,7 @@ impl PlayerStats {
             spec_bonus_identity_3,
             critical_hit_rate,
             critical_hit_rate_cap,
+            observed_critical_tier,
             critical_damage_rate,
             critical_damage_rate_2,
             attack_power_addend,
@@ -1423,7 +1437,8 @@ impl PlayerStats {
         self.npc_window = Default::default();
         self.set_damage_window_operations();
 
-        self.critical_hit_rate_cap = 1.0;
+        self.critical_hit_rate_cap = DEFAULT_CRITICAL_HIT_RATE_CAP;
+        self.observed_critical_tier = None;
         self.critical_damage_rate
             .set_self(DEFAULT_CRITICAL_DAMAGE_RATE, StatSource::Base);
     }
@@ -3724,46 +3739,80 @@ impl PlayerStats {
         }
 
         if can_crit {
-            if include_average_crit {
-                attack_power =
-                    self.add_average_critical_damage_to_attack_power(&attack_power, damage_type);
-            } else if is_critical(hit_flag) {
-                attack_power = attack_power
-                    .mad(&self.critical_damage_rate)
-                    .mad(&self.critical_damage_rate_2);
-                attack_power = if damage_type == 0 {
-                    attack_power.mad(&self.physical_critical_damage_amplify)
-                } else {
-                    attack_power.mad(&self.magical_critical_damage_amplify)
-                };
-            }
+            let tiers = if include_average_crit {
+                self.capped_crit_rate()
+            } else {
+                self.observed_tiers(hit_flag)
+            };
+            attack_power =
+                attack_power.multiplied_by_scalar(self.crit_multiplier(damage_type, tiers));
         }
 
         attack_power
     }
 
-    fn add_average_critical_damage_to_attack_power(
-        &self,
-        attack_power: &StatData,
-        damage_type: u8,
-    ) -> StatData {
-        let mut crit_rate_capped = self.critical_hit_rate.clone();
-        crit_rate_capped.clamp(0.0, self.critical_hit_rate_cap);
+    fn capped_crit_rate(&self) -> f64 {
+        self.critical_hit_rate
+            .value()
+            .clamp(0.0, self.critical_hit_rate_cap)
+    }
 
-        let crit_damage_amp = if damage_type == 0 {
-            &self.physical_critical_damage_amplify
+    fn observed_tiers(&self, flag: &HitFlag) -> f64 {
+        if is_critical(flag) {
+            f64::from(self.observed_critical_tier.unwrap_or(1).max(1))
         } else {
-            &self.magical_critical_damage_amplify
-        };
-        let mut one = StatData::default();
-        one.set_self(1.0, StatSource::Base);
-        let full_crit_multiplier = one
-            .mad(&self.critical_damage_rate)
-            .mad(&self.critical_damage_rate_2)
-            .mad(crit_damage_amp);
-        let crit_bonus_over_noncrit = full_crit_multiplier.subtracted(&one);
+            0.0
+        }
+    }
 
-        attack_power.mad(&crit_rate_capped.multiplied_by_stat(&crit_bonus_over_noncrit))
+    fn crit_multiplier(&self, damage_type: u8, tiers: f64) -> f64 {
+        let primary = self.critical_damage_rate.value();
+        let amplification = if damage_type == 0 {
+            self.physical_critical_damage_amplify.value()
+        } else {
+            self.magical_critical_damage_amplify.value()
+        };
+        let once = (1.0 + self.critical_damage_rate_2.value()) * (1.0 + amplification);
+        // Only the primary bonus repeats after the first guaranteed critical hit.
+        if tiers < 1.0 {
+            1.0 + tiers * ((1.0 + primary) * once - 1.0)
+        } else {
+            (1.0 + tiers * primary) * once
+        }
+    }
+
+    pub fn hit_crit_metrics(
+        &self,
+        damage: i64,
+        flag: &HitFlag,
+        damage_type: u8,
+    ) -> Option<HitCritMetrics> {
+        let rate = self.capped_crit_rate();
+        let observed = self.observed_tiers(flag);
+        let multiplier = |tier| self.crit_multiplier(damage_type, tier);
+        let observed_multiplier = multiplier(observed);
+        if observed_multiplier <= 0.0 {
+            return None;
+        }
+        let without_crit = (damage as f64 / observed_multiplier) as i64;
+        let baseline = without_crit as f64;
+        let lower = rate.floor();
+        let chance = rate - lower;
+        let low_multiplier = multiplier(lower);
+        let step = baseline * (multiplier(lower + 1.0) - low_multiplier);
+        let highest = rate.ceil().max(1.0).max(observed);
+        Some(HitCritMetrics {
+            crit_rate_raw: self.critical_hit_rate.value(),
+            crit_rate_capped: rate,
+            without_crit,
+            all_crit: if highest == observed {
+                damage
+            } else {
+                (baseline * multiplier(highest)) as i64
+            },
+            average: (baseline * low_multiplier + chance * step) as i64,
+            variance: step * step * chance * (1.0 - chance),
+        })
     }
 
     pub fn resolve_damage_attr(&self, damage_attr: Option<u8>) -> Option<u8> {
@@ -3985,6 +4034,7 @@ impl PlayerStats {
                 }).collect::<Vec<_>>(),
             },
             "critical_hit_rate_cap": self.critical_hit_rate_cap,
+            "observed_critical_tier": self.observed_critical_tier,
             "damage_conversion_type": self.damage_conversion_type,
             "skill_status_effect_multiplier": self.skill_status_effect_multiplier.iter().map(|(skill_id, value)| {
                 json!({
@@ -5263,6 +5313,156 @@ fn get_damage_splits(damage: f64, factors: &[f64]) -> Vec<f64> {
     });
 
     pieces
+}
+
+#[cfg(test)]
+mod critical_tier_tests {
+    use super::*;
+
+    fn stats(rate: f64, secondary: f64) -> PlayerStats {
+        let mut stats = PlayerStats::default();
+        stats
+            .attack_power_addend_2
+            .set_self(100.0, StatSource::Test);
+        stats.critical_hit_rate.set_self(rate, StatSource::Test);
+        stats.critical_damage_rate.set_self(1.5, StatSource::Test);
+        stats
+            .critical_damage_rate_2
+            .set_self(secondary, StatSource::Test);
+        stats
+    }
+
+    fn power(stats: &PlayerStats, flag: HitFlag, damage_type: u8, average: bool) -> f64 {
+        stats
+            .calculate_final_attack_power(
+                &HitOption::NONE,
+                &flag,
+                None,
+                damage_type,
+                false,
+                true,
+                true,
+                average,
+                None,
+            )
+            .value()
+    }
+
+    #[test]
+    fn expected_power_applies_secondary_and_amplification_once_across_tiers() {
+        for (rate, expected) in [
+            (-0.1, 1.0),
+            (0.0, 1.0),
+            (0.5, 1.9),
+            (1.0, 2.8),
+            (1.2, 3.136),
+            (2.0, 4.48),
+            (4.99, 9.5032),
+            (5.0, 9.52),
+            (7.0, 9.52),
+        ] {
+            let stats = stats(rate, 0.12);
+            let base = power(&stats, HitFlag::NORMAL, 0, false);
+            let actual = power(&stats, HitFlag::NORMAL, 0, true) / base;
+            assert!(
+                (actual - expected).abs() < 1e-9,
+                "rate {rate}: expected {expected}, got {actual}"
+            );
+        }
+        let mut stats = stats(2.0, 0.12);
+        stats
+            .physical_critical_damage_amplify
+            .set_self(0.25, StatSource::Test);
+        stats
+            .magical_critical_damage_amplify
+            .set_self(0.50, StatSource::Test);
+        let base = power(&stats, HitFlag::NORMAL, 0, false);
+        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 5.60).abs() < 1e-9);
+        assert!((power(&stats, HitFlag::NORMAL, 1, true) / base - 6.72).abs() < 1e-9);
+        stats.critical_hit_rate_cap = 0.8;
+        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn external_crit_rate_still_contributes_above_one_guaranteed_tier() {
+        let mut stats = stats(1.0, 0.25);
+        stats.owner_id = 1;
+        stats
+            .critical_hit_rate
+            .add_modification(0.5, 2, StatSource::SkillBuff(7));
+        let full = power(&stats, HitFlag::NORMAL, 0, true);
+        let portion = stats.get_damage_portion_contributed_from_entity_id(
+            2,
+            full,
+            &HitOption::NONE,
+            &HitFlag::NORMAL,
+            None,
+            0,
+            false,
+            true,
+            true,
+            true,
+        );
+        // The extra half tier raises the multiplier from 3.125 to 4.0625.
+        assert!((portion - 3.0 / 13.0).abs() < 1e-9);
+        assert_eq!(stats.critical_hit_rate.value(), 1.5);
+    }
+
+    #[test]
+    fn only_the_fractional_tier_contributes_variance() {
+        for (rate, expected, variance) in [
+            (-0.1, 1000, 0.0),
+            (0.5, 1900, 810000.0),
+            (1.0, 2800, 0.0),
+            (1.5, 3640, 705600.0),
+            (2.0, 4480, 0.0),
+            (5.5, 9520, 0.0),
+        ] {
+            let hit = stats(rate, 0.12)
+                .hit_crit_metrics(1000, &HitFlag::NORMAL, 0)
+                .unwrap();
+            assert_eq!(hit.without_crit, 1000);
+            assert!((hit.average - expected).abs() <= 1);
+            assert!((hit.variance - variance).abs() < 1e-6);
+            assert_eq!(hit.crit_rate_raw, rate);
+            assert_eq!(hit.crit_rate_capped, rate.clamp(0.0, 5.0));
+        }
+    }
+
+    #[test]
+    fn observed_tiers_follow_the_hit_flag_and_reset_between_snapshots() {
+        let mut source = stats(1.5, 0.25);
+        source.observed_critical_tier = Some(2);
+        let mut snapshot = PlayerStats::default();
+        snapshot.restore_from(&source);
+        source.clear();
+        assert_eq!(source.observed_critical_tier, None);
+        let base = power(&snapshot, HitFlag::NORMAL, 0, false);
+        for flag in [HitFlag::CRITICAL, HitFlag::DOT_CRITICAL] {
+            let hit = snapshot.hit_crit_metrics(40000, &flag, 0).unwrap();
+            assert_eq!(hit.without_crit, 8000);
+            assert_eq!(hit.all_crit, 40000);
+            assert_eq!(hit.average, 32500);
+            assert_eq!(hit.variance, 56250000.0);
+            assert_eq!(power(&snapshot, flag, 0, false) / base, 5.0);
+        }
+        let normal = snapshot
+            .hit_crit_metrics(1000, &HitFlag::NORMAL, 0)
+            .unwrap();
+        assert_eq!((normal.without_crit, normal.all_crit), (1000, 5000));
+        for tier in [None, Some(0), Some(1)] {
+            snapshot.observed_critical_tier = tier;
+            let single = snapshot
+                .hit_crit_metrics(25000, &HitFlag::CRITICAL, 0)
+                .unwrap();
+            assert_eq!((single.without_crit, single.all_crit), (8000, 40000));
+        }
+        snapshot.observed_critical_tier = Some(3);
+        let high = snapshot
+            .hit_crit_metrics(55001, &HitFlag::CRITICAL, 0)
+            .unwrap();
+        assert_eq!((high.without_crit, high.all_crit), (8000, 55001));
+    }
 }
 
 #[cfg(test)]

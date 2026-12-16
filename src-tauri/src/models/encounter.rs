@@ -325,6 +325,7 @@ pub struct DamageData {
     pub damage: i64,
     pub shield_damage: Option<i64>,
     pub modifier: i32,
+    pub critical_tier: Option<u8>,
     pub target_current_hp: i64,
     pub target_max_hp: i64,
     pub damage_attribute: Option<u8>,
