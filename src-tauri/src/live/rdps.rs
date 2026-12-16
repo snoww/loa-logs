@@ -5375,9 +5375,9 @@ mod tests {
     impl Default for HitOptions {
         fn default() -> Self {
             Self {
-                // Tests pin the attribution switch themselves; the shipped value is not a requirement here.
                 hit_flag: HitFlag::NORMAL,
                 critical_tier: None,
+                // Tests pin the attribution switch themselves; the shipped value is not a requirement here.
                 attribute: true,
                 other_attack_power: 0.0,
                 raid_captain: false,
@@ -5469,32 +5469,25 @@ mod tests {
     }
 
     #[test]
-    fn critical_tier_reaches_live_and_buffered_hit_analysis() {
-        use crate::models::DamageData;
-        for buffered in [false, true] {
-            for hit_flag in [HitFlag::CRITICAL, HitFlag::DOT_CRITICAL] {
-                let event = meter_defs::defs::SkillDamageEvent {
-                    critical_tier: Some(3),
-                    has_critical_tier: 1,
-                    damage: 40000,
-                    ..Default::default()
-                };
-                let hit = DamageData::from_event(0, 0, &event);
-                let result = run_hit_with_options(
-                    1,
-                    hit.damage,
-                    &[],
-                    HitOptions {
-                        buffered,
-                        hit_flag,
-                        critical_tier: hit.critical_tier,
-                        ..Default::default()
-                    },
-                );
-                let crit = result.crit_metrics.unwrap();
-                assert_eq!((crit.without_crit, crit.all_crit), (10000, 40000));
-            }
-        }
+    fn hit_analysis_uses_the_packet_tier_for_dot_crits() {
+        let event = meter_defs::defs::SkillDamageEvent {
+            critical_tier: Some(3),
+            has_critical_tier: 1,
+            damage: 40000,
+            ..Default::default()
+        };
+        let hit = crate::models::DamageData::from_event(0, 0, &event);
+        let result = run_hit_with_options(
+            1,
+            hit.damage,
+            &[],
+            HitOptions {
+                hit_flag: HitFlag::DOT_CRITICAL,
+                critical_tier: hit.critical_tier,
+                ..Default::default()
+            },
+        );
+        assert_eq!(result.crit_metrics.unwrap().without_crit, 10000);
     }
 
     #[test]

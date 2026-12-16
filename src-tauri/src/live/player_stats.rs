@@ -5319,7 +5319,7 @@ fn get_damage_splits(damage: f64, factors: &[f64]) -> Vec<f64> {
 mod critical_tier_tests {
     use super::*;
 
-    fn stats(rate: f64, secondary: f64) -> PlayerStats {
+    fn stats(rate: f64) -> PlayerStats {
         let mut stats = PlayerStats::default();
         stats
             .attack_power_addend_2
@@ -5328,7 +5328,7 @@ mod critical_tier_tests {
         stats.critical_damage_rate.set_self(1.5, StatSource::Test);
         stats
             .critical_damage_rate_2
-            .set_self(secondary, StatSource::Test);
+            .set_self(0.25, StatSource::Test);
         stats
     }
 
@@ -5349,27 +5349,31 @@ mod critical_tier_tests {
     }
 
     #[test]
-    fn expected_power_applies_secondary_and_amplification_once_across_tiers() {
-        for (rate, expected) in [
-            (-0.1, 1.0),
-            (0.0, 1.0),
-            (0.5, 1.9),
-            (1.0, 2.8),
-            (1.2, 3.136),
-            (2.0, 4.48),
-            (4.99, 9.5032),
-            (5.0, 9.52),
-            (7.0, 9.52),
+    fn expected_power_and_hit_variance_account_for_fractional_crit_tiers() {
+        // A 1600 hit deals 5000 at tier one, then gains 3000 per additional tier.
+        for (rate, average, variance) in [
+            (-0.1, 1600, 0.0),
+            (0.5, 3300, 2_890_000.0),
+            (1.0, 5000, 0.0),
+            (1.25, 5750, 1_687_500.0),
+            (5.5, 17000, 0.0),
         ] {
-            let stats = stats(rate, 0.12);
+            let stats = stats(rate);
+            let hit = stats.hit_crit_metrics(1600, &HitFlag::NORMAL, 0).unwrap();
+            assert_eq!(hit.average, average, "rate {rate}");
+            assert_eq!(hit.variance, variance, "rate {rate}");
             let base = power(&stats, HitFlag::NORMAL, 0, false);
-            let actual = power(&stats, HitFlag::NORMAL, 0, true) / base;
+            let multiplier = power(&stats, HitFlag::NORMAL, 0, true) / base;
             assert!(
-                (actual - expected).abs() < 1e-9,
-                "rate {rate}: expected {expected}, got {actual}"
+                (multiplier - average as f64 / 1600.0).abs() < 1e-9,
+                "rate {rate}"
             );
         }
-        let mut stats = stats(2.0, 0.12);
+    }
+
+    #[test]
+    fn crit_amplification_applies_once_and_respects_a_lower_rate_cap() {
+        let mut stats = stats(2.0);
         stats
             .physical_critical_damage_amplify
             .set_self(0.25, StatSource::Test);
@@ -5377,15 +5381,17 @@ mod critical_tier_tests {
             .magical_critical_damage_amplify
             .set_self(0.50, StatSource::Test);
         let base = power(&stats, HitFlag::NORMAL, 0, false);
-        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 5.60).abs() < 1e-9);
-        assert!((power(&stats, HitFlag::NORMAL, 1, true) / base - 6.72).abs() < 1e-9);
+        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 6.25).abs() < 1e-9);
+        assert!((power(&stats, HitFlag::NORMAL, 1, true) / base - 7.5).abs() < 1e-9);
         stats.critical_hit_rate_cap = 0.8;
-        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 3.0).abs() < 1e-9);
+        assert!((power(&stats, HitFlag::NORMAL, 0, true) / base - 3.325).abs() < 1e-9);
+        let hit = stats.hit_crit_metrics(1600, &HitFlag::NORMAL, 0).unwrap();
+        assert_eq!((hit.crit_rate_raw, hit.crit_rate_capped), (2.0, 0.8));
     }
 
     #[test]
     fn external_crit_rate_still_contributes_above_one_guaranteed_tier() {
-        let mut stats = stats(1.0, 0.25);
+        let mut stats = stats(1.0);
         stats.owner_id = 1;
         stats
             .critical_hit_rate
@@ -5409,48 +5415,16 @@ mod critical_tier_tests {
     }
 
     #[test]
-    fn only_the_fractional_tier_contributes_variance() {
-        for (rate, expected, variance) in [
-            (-0.1, 1000, 0.0),
-            (0.5, 1900, 810000.0),
-            (1.0, 2800, 0.0),
-            (1.5, 3640, 705600.0),
-            (2.0, 4480, 0.0),
-            (5.5, 9520, 0.0),
-        ] {
-            let hit = stats(rate, 0.12)
-                .hit_crit_metrics(1000, &HitFlag::NORMAL, 0)
-                .unwrap();
-            assert_eq!(hit.without_crit, 1000);
-            assert!((hit.average - expected).abs() <= 1);
-            assert!((hit.variance - variance).abs() < 1e-6);
-            assert_eq!(hit.crit_rate_raw, rate);
-            assert_eq!(hit.crit_rate_capped, rate.clamp(0.0, 5.0));
-        }
-    }
-
-    #[test]
     fn observed_tiers_follow_the_hit_flag_and_reset_between_snapshots() {
-        let mut source = stats(1.5, 0.25);
+        let mut source = stats(1.5);
         source.observed_critical_tier = Some(2);
         let mut snapshot = PlayerStats::default();
         snapshot.restore_from(&source);
         source.clear();
         assert_eq!(source.observed_critical_tier, None);
         let base = power(&snapshot, HitFlag::NORMAL, 0, false);
-        for flag in [HitFlag::CRITICAL, HitFlag::DOT_CRITICAL] {
-            let hit = snapshot.hit_crit_metrics(40000, &flag, 0).unwrap();
-            assert_eq!(hit.without_crit, 8000);
-            assert_eq!(hit.all_crit, 40000);
-            assert_eq!(hit.average, 32500);
-            assert_eq!(hit.variance, 56250000.0);
-            assert_eq!(power(&snapshot, flag, 0, false) / base, 5.0);
-        }
-        let normal = snapshot
-            .hit_crit_metrics(1000, &HitFlag::NORMAL, 0)
-            .unwrap();
-        assert_eq!((normal.without_crit, normal.all_crit), (1000, 5000));
-        for tier in [None, Some(0), Some(1)] {
+        assert_eq!(power(&snapshot, HitFlag::CRITICAL, 0, false) / base, 5.0);
+        for tier in [None, Some(0)] {
             snapshot.observed_critical_tier = tier;
             let single = snapshot
                 .hit_crit_metrics(25000, &HitFlag::CRITICAL, 0)

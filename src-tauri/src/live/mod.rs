@@ -125,6 +125,24 @@ fn parse_complete_packet<T: GamePacket>(bytes: &[u8]) -> Result<T> {
     Ok(packet)
 }
 
+impl DamageData {
+    fn from_event(skill_id: u32, skill_effect_id: u32, event: &SkillDamageEvent) -> Self {
+        Self {
+            skill_id,
+            skill_effect_id,
+            damage: event.damage,
+            shield_damage: event.shield_damage.p64_0,
+            modifier: i32::from(event.modifier),
+            critical_tier: event.critical_tier,
+            target_current_hp: event.cur_hp,
+            target_max_hp: event.max_hp,
+            damage_attribute: event.damage_attr,
+            damage_type: event.damage_type,
+            stagger: event.stagger_amount,
+        }
+    }
+}
+
 pub fn start(args: StartArgs) -> Result<()> {
     info!("live::start");
     let StartArgs {
@@ -827,7 +845,13 @@ pub fn start(args: StartArgs) -> Result<()> {
                             .as_ref()
                             .filter(|entity| entity.entity_type == EntityType::Player);
                         if let Some(player) = removed_player {
-                            if state.startup_barrier_active() {
+                            // An inspect by name remains usable while the player is on the roster.
+                            if state.startup_barrier_active()
+                                && entity_tracker
+                                    .get_bootstrap_inspect_name_for_character(player.character_id)
+                                    .as_deref()
+                                    != Some(player.name.as_str())
+                            {
                                 let keep_stats_required =
                                     state.remove_startup_required_player(player);
                                 if crate::live::entity_tracker::is_resolved_player_name(
@@ -1055,18 +1079,11 @@ pub fn start(args: StartArgs) -> Result<()> {
                             .borrow_mut()
                             .get_status_effects(owner, &target_entity);
 
-                        let damage_data = DamageData {
-                            skill_id: pkt.skill_id,
-                            skill_effect_id: pkt.skill_effect_id,
-                            damage: event.skill_damage_event.damage,
-                            shield_damage: event.skill_damage_event.shield_damage.p64_0,
-                            modifier: event.skill_damage_event.modifier as i32,
-                            target_current_hp: event.skill_damage_event.cur_hp,
-                            target_max_hp: event.skill_damage_event.max_hp,
-                            damage_attribute: event.skill_damage_event.damage_attr,
-                            damage_type: event.skill_damage_event.damage_type,
-                            stagger: event.skill_damage_event.stagger_amount,
-                        };
+                        let damage_data = DamageData::from_event(
+                            pkt.skill_id,
+                            pkt.skill_effect_id,
+                            &event.skill_damage_event,
+                        );
 
                         {
                             let mut status_tracker = status_tracker.borrow_mut();
@@ -1125,18 +1142,11 @@ pub fn start(args: StartArgs) -> Result<()> {
                         let (se_on_source, se_on_target) = status_tracker
                             .borrow_mut()
                             .get_status_effects(&owner, &target_entity);
-                        let damage_data = DamageData {
-                            skill_id: pkt.skill_id,
-                            skill_effect_id: pkt.skill_effect_id.unwrap_or_default(),
-                            damage: event.damage,
-                            shield_damage: event.shield_damage.p64_0,
-                            modifier: event.modifier as i32,
-                            target_current_hp: event.cur_hp,
-                            target_max_hp: event.max_hp,
-                            damage_attribute: event.damage_attr,
-                            damage_type: event.damage_type,
-                            stagger: event.stagger_amount,
-                        };
+                        let damage_data = DamageData::from_event(
+                            pkt.skill_id,
+                            pkt.skill_effect_id.unwrap_or_default(),
+                            &event,
+                        );
                         {
                             let mut status_tracker = status_tracker.borrow_mut();
                             state.on_damage(

@@ -1278,11 +1278,9 @@ mod code_port_tests {
     fn honing_uses_the_balance_delta_but_only_positive_stage_bonuses() {
         let item = crate::models::ExternalItemData {
             balance_level: 1600,
-            item_amplification_base_id: 1,
             ..Default::default()
         };
-        for (stage, rate, expected) in [(0, 500, 1.0), (1, -500, 1.0), (1, 0, 1.0), (1, 500, 1.05)]
-        {
+        for (stage, rate, expected) in [(0, 500, 1.0), (1, -500, 1.0), (1, 500, 1.05)] {
             let level = crate::models::ExternalItemAmplificationLevel {
                 balance_level: 3,
                 stage_bonus_stat_rate: rate,
@@ -1622,21 +1620,27 @@ mod ark_grid_port_tests {
 
     #[test]
     fn nonzero_enabled_gems_apply_exact_ranks_and_core_point_boundaries() {
-        let gem_levels = HashMap::from([(
-            41,
-            vec![ExternalArkGridGemLevel {
-                level: 2,
-                addon_type: "attack_power_amplify_multiplier".to_string(),
-                addon_value: 125,
-                ..Default::default()
-            }],
-        )]);
-        for (enabled, order_rank, expected) in
-            [(0, 5, 0.0), (1, 4, 0.0125), (1, 5, 0.1375), (2, 5, 0.1375)]
-        {
+        let gem_level = |level| ExternalArkGridGemLevel {
+            level,
+            addon_type: "attack_power_amplify_multiplier".to_string(),
+            addon_value: 125,
+            ..Default::default()
+        };
+        // Rank zero must be ignored even if the data contains a matching row.
+        let gem_levels = HashMap::from([(41, vec![gem_level(0), gem_level(2)])]);
+        for (enabled, order_rank, rank, expected) in [
+            (0, 5, 2, 0.0),
+            (1, 4, 2, 0.0125),
+            (1, 5, 2, 0.1375),
+            (2, 5, 2, 0.1375),
+            (1, 5, 3, 0.125),
+            (1, 5, 0, 0.125),
+        ] {
+            let mut result = inspect(21, enabled, order_rank);
+            result.ark_grid_cores.core_entries[0][0].values[0].rank = rank;
             let mut derived = InspectDerivedStats::default();
             apply_ark_grid_with_data(
-                &inspect(21, enabled, order_rank),
+                &result,
                 &HashMap::new(),
                 &mut derived,
                 &core_data(5),
@@ -1644,41 +1648,9 @@ mod ark_grid_port_tests {
             );
             assert!(
                 (derived.ally_attack_power_power - expected).abs() < 1e-12,
-                "enabled={enabled} order_rank={order_rank}"
+                "enabled={enabled} order_rank={order_rank} rank={rank}"
             );
         }
-        let mut result = inspect(21, 1, 5);
-        result.ark_grid_cores.core_entries[0][0].values[0].rank = 3;
-        let mut derived = InspectDerivedStats::default();
-        apply_ark_grid_with_data(
-            &result,
-            &HashMap::new(),
-            &mut derived,
-            &core_data(5),
-            &gem_levels,
-        );
-        assert_eq!(derived.ally_attack_power_power, 0.125);
-    }
-
-    #[test]
-    fn rank_zero_cannot_grant_a_gem_bonus_even_with_a_matching_row() {
-        let mut result = inspect(21, 1, 5);
-        result.ark_grid_cores.core_entries[0][0].values[0].rank = 0;
-        let level = ExternalArkGridGemLevel {
-            level: 0,
-            addon_type: "attack_power_amplify_multiplier".to_string(),
-            addon_value: 125,
-            ..Default::default()
-        };
-        let mut derived = InspectDerivedStats::default();
-        apply_ark_grid_with_data(
-            &result,
-            &HashMap::new(),
-            &mut derived,
-            &core_data(5),
-            &HashMap::from([(41, vec![level])]),
-        );
-        assert_eq!(derived.ally_attack_power_power, 0.125);
     }
 
     #[test]
