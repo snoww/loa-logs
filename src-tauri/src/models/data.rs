@@ -499,6 +499,8 @@ pub struct ExternalAddonSkillFeatureRow {
     #[serde(default, deserialize_with = "null_or_default")]
     pub parameter_type: String,
     #[serde(default, deserialize_with = "null_or_default")]
+    pub target_mode_type: String,
+    #[serde(default, deserialize_with = "null_or_default")]
     pub parameters: Vec<i64>,
 }
 

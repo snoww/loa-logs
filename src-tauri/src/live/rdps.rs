@@ -85,8 +85,10 @@ pub struct HitStatDamageMetrics {
     pub main_stat_1000_damage: StatDamageContribution,
     pub raid_captain_efficiency: StatDamageContribution,
     pub blunt_thorn_efficiency: StatDamageContribution,
+    pub blunt_thorn_damage_gain: StatDamageContribution,
     pub supersonic_breakthrough_efficiency: StatDamageContribution,
     pub standing_striker_efficiency: StatDamageContribution,
+    pub standing_striker_damage_gain: StatDamageContribution,
 }
 
 #[derive(Debug, Clone)]
@@ -231,7 +233,7 @@ fn compute_hit_stat_damage_metrics(
     if compute_stat_damage_metrics()
         && let Some(pre_dynamic_player_stats) = pre_dynamic_player_stats
     {
-        let calculate_adjusted_damage = |adjust_stats: &dyn Fn(&mut PlayerStats)| -> f64 {
+        let calculate_adjusted_power = |adjust_stats: &dyn Fn(&mut PlayerStats)| -> f64 {
             STAT_DAMAGE_SCRATCH.with(|scratch| {
                 let mut scratch = scratch.borrow_mut();
                 scratch.restore_from(pre_dynamic_player_stats);
@@ -250,7 +252,7 @@ fn compute_hit_stat_damage_metrics(
                     event_timestamp,
                     true,
                 );
-                let new_final_attack_power = scratch
+                scratch
                     .calculate_final_attack_power(
                         hit_option,
                         hit_flag,
@@ -262,10 +264,39 @@ fn compute_hit_stat_damage_metrics(
                         can_crit,
                         None,
                     )
-                    .value();
-                new_final_attack_power / final_attack_power * damage_done as f64
+                    .value()
             })
         };
+        let calculate_adjusted_damage = |adjust_stats: &dyn Fn(&mut PlayerStats)| {
+            calculate_adjusted_power(adjust_stats) / final_attack_power * damage_done as f64
+        };
+
+        if can_crit
+            && final_player_stats.has_blunt_thorn
+            && let Some(remove_node) = pre_dynamic_player_stats.without_blunt_thorn()
+        {
+            // Undo the observed crit roll once, then use average crit damage for both builds.
+            let observed_power = final_player_stats
+                .calculate_final_attack_power(
+                    hit_option,
+                    hit_flag,
+                    damage_attr,
+                    damage_type,
+                    false,
+                    true,
+                    true,
+                    false,
+                    None,
+                )
+                .value();
+            if observed_power > 0.0 {
+                let damage_per_power = damage_done as f64 / observed_power;
+                metrics.blunt_thorn_damage_gain.add(
+                    damage_per_power * final_attack_power,
+                    damage_per_power * calculate_adjusted_power(&remove_node),
+                );
+            }
+        }
 
         metrics.additional_damage_1percent_damage.add(
             calculate_adjusted_damage(&|stats| {
@@ -336,7 +367,8 @@ fn compute_hit_stat_damage_metrics(
         );
     }
 
-    let evo_dmg_total = final_player_stats.evolution_damage.value();
+    let damage_before_evolution =
+        damage_done as f64 / (1.0 + final_player_stats.evolution_damage.value());
 
     let rc_dmg_mod = final_player_stats.move_speed_to_damage_rate.value();
     let base_dmg_without_rc = damage_done as f64 / (1.0 + rc_dmg_mod);
@@ -355,42 +387,24 @@ fn compute_hit_stat_damage_metrics(
         base_dmg_without_rc * rc_final_dmg_bonus,
     );
 
-    let blunt_thorn_bonus_evo_dmg = final_player_stats
-        .evolution_damage_bonus_from_blunt_thorn
-        .value();
-    let blunt_thorn_bonus_evo_dmg_cap =
-        final_player_stats.evolution_damage_bonus_from_blunt_thorn_cap;
-    let evo_dmg_without_blunt_thorn_bonus = evo_dmg_total - blunt_thorn_bonus_evo_dmg;
-    let base_dmg_without_blunt_thorn =
-        damage_done as f64 / ((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_blunt_thorn_bonus));
-    metrics.blunt_thorn_efficiency.add(
-        base_dmg_without_blunt_thorn
-            * (((1.0 + evo_dmg_without_blunt_thorn_bonus + blunt_thorn_bonus_evo_dmg_cap)
-                / (1.0 + evo_dmg_without_blunt_thorn_bonus))
-                - 1.0),
-        base_dmg_without_blunt_thorn
-            * (((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_blunt_thorn_bonus)) - 1.0),
-    );
+    // Keep the saved numerator as damage from excess crit. The old conversion ceiling no longer exists.
+    if final_player_stats.has_blunt_thorn && can_crit {
+        let bonus = final_player_stats
+            .evolution_damage_bonus_from_blunt_thorn
+            .value();
+        metrics
+            .blunt_thorn_efficiency
+            .add(damage_done as f64, damage_before_evolution * bonus);
+    }
 
-    let supersonic_breakthrough_bonus_evo_dmg = final_player_stats
-        .evolution_damage_bonus_from_supersonic_breakthrough
-        .value();
-    let supersonic_breakthrough_bonus_evo_dmg_cap =
-        final_player_stats.evolution_damage_bonus_from_supersonic_breakthrough_cap;
-    let evo_dmg_without_supersonic_breakthrough_bonus =
-        evo_dmg_total - supersonic_breakthrough_bonus_evo_dmg;
-    let base_dmg_without_supersonic_breakthrough = damage_done as f64
-        / ((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_supersonic_breakthrough_bonus));
+    // Supersonic Breakthrough has no flat bonus. Its utilization numerator is the full damage gained.
     metrics.supersonic_breakthrough_efficiency.add(
-        base_dmg_without_supersonic_breakthrough
-            * (((1.0
-                + evo_dmg_without_supersonic_breakthrough_bonus
-                + supersonic_breakthrough_bonus_evo_dmg_cap)
-                / (1.0 + evo_dmg_without_supersonic_breakthrough_bonus))
-                - 1.0),
-        base_dmg_without_supersonic_breakthrough
-            * (((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_supersonic_breakthrough_bonus))
-                - 1.0),
+        damage_before_evolution
+            * final_player_stats.evolution_damage_bonus_from_supersonic_breakthrough_cap,
+        damage_before_evolution
+            * final_player_stats
+                .evolution_damage_bonus_from_supersonic_breakthrough
+                .value(),
     );
 
     let standing_striker_buff_id = final_player_stats.standing_striker_buff_id;
@@ -465,21 +479,20 @@ fn compute_hit_stat_damage_metrics(
         if standing_striker_bonus_evo_dmg_per_stack > 0.0 && skill_buff_data.overlap_flag != 0 {
             let standing_striker_bonus_evo_dmg_cap =
                 standing_striker_bonus_evo_dmg_per_stack * skill_buff_data.overlap_flag as f64;
-            let evo_dmg_without_standing_striker_bonus =
-                evo_dmg_total - standing_striker_bonus_evo_dmg;
-            let base_dmg_without_standing_striker = damage_done as f64
-                / ((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_standing_striker_bonus));
             metrics.standing_striker_efficiency.add(
-                base_dmg_without_standing_striker
-                    * (((1.0
-                        + evo_dmg_without_standing_striker_bonus
-                        + standing_striker_bonus_evo_dmg_cap)
-                        / (1.0 + evo_dmg_without_standing_striker_bonus))
-                        - 1.0),
-                base_dmg_without_standing_striker
-                    * (((1.0 + evo_dmg_total) / (1.0 + evo_dmg_without_standing_striker_bonus))
-                        - 1.0),
+                damage_before_evolution * standing_striker_bonus_evo_dmg_cap,
+                damage_before_evolution * standing_striker_bonus_evo_dmg,
             );
+            // Only stacks affect utilization. Personal damage also includes the rank's flat evolution.
+            const STANDING_STRIKER_NODE: u32 = 1040400;
+            if let Some(flat) =
+                final_player_stats.passive_flat_evolution(STANDING_STRIKER_NODE, "standing_striker")
+            {
+                let gained = damage_before_evolution * (flat + standing_striker_bonus_evo_dmg);
+                metrics
+                    .standing_striker_damage_gain
+                    .add(damage_done as f64, damage_done as f64 - gained);
+            }
         }
     }
     metrics
@@ -4333,6 +4346,130 @@ mod tests {
     use crate::models::EntityType;
 
     #[test]
+    fn blunt_thorn_net_gain_restores_uncapped_crits_and_removes_only_the_nodes_evolution() {
+        crate::live::test_data::initialize();
+        let ability = &crate::data::EXTERNAL_ABILITY_DATA[&1000410];
+        // Base damage is 100k. At 130% rate the uncapped average is 2.3x.
+        for (rank, flat, other, rate, normal, with_node, without_node) in [
+            (2, 0.19, 0.31, 1.3, 220000, 396000, 301300),
+            (1, 0.095, 0.0, 0.5, 109500, 164250, 150000),
+            (1, 0.095, 3.0, 1.0, 433500, 780300, 800000),
+        ] {
+            let mut pre = base_stats();
+            pre.add_identified_ability_feature(
+                1000410,
+                &ability.feature_type,
+                rank,
+                &ability.levels[&rank].values,
+                1,
+            );
+            pre.critical_hit_rate.set_self(rate, StatSource::Test);
+            pre.critical_damage_rate.set_self(1.0, StatSource::Test);
+            pre.evolution_damage
+                .set_self(other + flat, StatSource::Test);
+            let mut stats = pre.clone();
+            stats.apply_dynamic_effects(0, 0, 0, &[], &[], None, None, None, &[], &[], 0, false);
+            for (flag, damage) in [(HitFlag::NORMAL, normal), (HitFlag::CRITICAL, 2 * normal)] {
+                let power = stats
+                    .calculate_final_attack_power(
+                        &HitOption::NONE,
+                        &flag,
+                        None,
+                        0,
+                        false,
+                        true,
+                        true,
+                        true,
+                        None,
+                    )
+                    .value();
+                let gain = compute_hit_stat_damage_metrics(
+                    &stats,
+                    Some(&pre),
+                    power,
+                    damage,
+                    0,
+                    0,
+                    0,
+                    &[],
+                    &[],
+                    None,
+                    &Entity::default(),
+                    &HitOption::NONE,
+                    &flag,
+                    None,
+                    0,
+                    true,
+                    &[],
+                    &[],
+                    0,
+                )
+                .blunt_thorn_damage_gain;
+                assert!((gain.damage_done_by_stat_plus_value - with_node).abs() <= 1);
+                assert!((gain.damage_done_by_stat - without_node).abs() <= 1);
+                assert_eq!(pre.active_ability_features.len(), 1);
+                assert_eq!(pre.evolution_damage.value(), other + flat);
+            }
+        }
+    }
+
+    #[test]
+    fn blunt_thorn_counts_excess_damage_and_eligible_hits_at_both_ranks() {
+        crate::live::test_data::initialize();
+        let ability = &crate::data::EXTERNAL_ABILITY_DATA[&1000410];
+        let mut total = StatDamageContribution::default();
+        for (rank, flat, crit, damage, excess) in [
+            (0, 0.0, 1.3, 100000, 0),
+            (1, 0.095, 0.8, 100000, 0),
+            (1, 0.095, 1.3, 169500, 60000),
+            (2, 0.19, 1.3, 189000, 70000),
+        ] {
+            let mut stats = base_stats();
+            if rank > 0 {
+                stats.add_ability_feature(
+                    &ability.feature_type,
+                    rank,
+                    &ability.levels[&rank].values,
+                    1,
+                );
+            }
+            stats.critical_hit_rate.set_self(crit, StatSource::Test);
+            stats.evolution_damage.set_self(flat, StatSource::Test);
+            stats.apply_dynamic_effects(0, 0, 0, &[], &[], None, None, None, &[], &[], 0, false);
+            let metrics = compute_hit_stat_damage_metrics(
+                &stats,
+                None,
+                100.0,
+                damage,
+                0,
+                0,
+                0,
+                &[],
+                &[],
+                None,
+                &Entity::default(),
+                &HitOption::NONE,
+                &HitFlag::NORMAL,
+                None,
+                0,
+                true,
+                &[],
+                &[],
+                0,
+            );
+            let thorn = metrics.blunt_thorn_efficiency;
+            assert_eq!(
+                thorn.damage_done_by_stat_plus_value,
+                if rank > 0 { damage } else { 0 }
+            );
+            assert!((excess - 1..=excess).contains(&thorn.damage_done_by_stat));
+            total.merge(thorn);
+        }
+        assert_eq!(total.damage_done_by_stat_plus_value, 458500);
+        assert!((129998..=130000).contains(&total.damage_done_by_stat));
+    }
+
+    #[test]
     fn base_damage_addend_support_buff_uses_the_owner_snapshot_and_base_ap_rate() {
         crate::live::test_data::initialize();
         let tracker = test_entity_tracker(vec![
@@ -5418,6 +5555,16 @@ mod tests {
         if options.raid_captain {
             base.add_ability_feature("troop_leader", 1, &[5500], player_id);
         }
+        run_hit_with_stats(base, damage, buffs, options)
+    }
+
+    fn run_hit_with_stats(
+        base: PlayerStats,
+        damage: i64,
+        buffs: &[StatusEffectDetails],
+        options: HitOptions,
+    ) -> HitAnalysisResult {
+        let player_id = base.owner_id;
         let attacker = Entity {
             id: player_id,
             name: format!("Player {player_id}"),
@@ -5466,6 +5613,103 @@ mod tests {
             NpcDamageAttribution::DAMAGE_TAKEN,
             options.attribute,
         )
+    }
+
+    #[test]
+    fn standing_striker_gain_includes_flat_evolution_but_utilization_only_counts_stacks() {
+        crate::live::test_data::initialize();
+        // 100k base damage with 30% other evolution. The flat bonus remains at zero stacks.
+        for (rank, flat, buff, stacks, damage, stacked, maximum) in [
+            (1, 0.06, 2000441, 6, 140500, 4500, 4500),
+            (2, 0.12, 2000442, 0, 142000, 0, 9000),
+            (2, 0.12, 2000442, 3, 146500, 4500, 9000),
+            (2, 0.12, 2000442, 6, 151000, 9000, 9000),
+        ] {
+            let mut base = base_stats();
+            base.evolution_damage
+                .set_self(0.30 + flat, StatSource::Test);
+            let ability = &crate::data::EXTERNAL_ABILITY_DATA[&1000440];
+            base.add_identified_ability_feature(
+                1000440,
+                &ability.feature_type,
+                rank,
+                &ability.levels[&rank].values,
+                1,
+            );
+            let effects = if stacks == 0 {
+                vec![]
+            } else {
+                vec![StatusEffectDetails {
+                    source_id: 1,
+                    target_id: 1,
+                    status_effect_id: buff,
+                    stack_count: stacks,
+                    skill_level: 1,
+                    ..Default::default()
+                }]
+            };
+            for (buffered, hyper) in [(false, false), (true, false), (false, true)] {
+                let result = run_hit_with_stats(
+                    base.clone(),
+                    damage,
+                    &effects,
+                    HitOptions {
+                        buffered,
+                        hyper,
+                        ..Default::default()
+                    },
+                );
+                let metrics = result.stat_damage_metrics.unwrap();
+                let gain = metrics.standing_striker_damage_gain;
+                let utilization = metrics.standing_striker_efficiency;
+                if hyper {
+                    assert_eq!(gain.damage_done_by_stat_plus_value, 0);
+                    assert_eq!(utilization.damage_done_by_stat_plus_value, 0);
+                    continue;
+                }
+                assert_eq!(gain.damage_done_by_stat_plus_value, damage);
+                assert!((gain.damage_done_by_stat - 130000).abs() <= 1);
+                assert!((utilization.damage_done_by_stat - stacked).abs() <= 1);
+                assert!((utilization.damage_done_by_stat_plus_value - maximum).abs() <= 1);
+            }
+        }
+    }
+
+    #[test]
+    fn supersonic_breakthrough_utilization_records_the_damage_gained_and_its_ceiling() {
+        crate::live::test_data::initialize();
+        // Apply speed conversion on top of 30% other evolution, on a 100k base hit.
+        for (rank, speed, damage, gained, maximum) in [
+            (1, 0.20, 132000, 2000, 12000),
+            (2, 0.00, 130000, 0, 24000),
+            (2, 0.40, 138000, 8000, 24000),
+            (2, 0.50, 152000, 22000, 24000),
+            (2, 0.80, 154000, 24000, 24000),
+        ] {
+            let mut base = base_stats();
+            base.evolution_damage.set_self(0.30, StatSource::Test);
+            base.attack_speed_rate.set_self(speed, StatSource::Test);
+            base.move_speed_rate.set_self(speed, StatSource::Test);
+            let ability = &crate::data::EXTERNAL_ABILITY_DATA[&1000420];
+            base.add_identified_ability_feature(
+                1000420,
+                &ability.feature_type,
+                rank,
+                &ability.levels[&rank].values,
+                1,
+            );
+            let hit = run_hit_with_stats(base, damage, &[], HitOptions::default());
+            let metrics = hit.stat_damage_metrics.unwrap();
+            let utilization = metrics.supersonic_breakthrough_efficiency;
+            assert!((utilization.damage_done_by_stat - gained).abs() <= 1);
+            assert!((utilization.damage_done_by_stat_plus_value - maximum).abs() <= 1);
+            assert_eq!(
+                metrics
+                    .standing_striker_damage_gain
+                    .damage_done_by_stat_plus_value,
+                0
+            );
+        }
     }
 
     #[test]

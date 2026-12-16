@@ -2,7 +2,7 @@ use crate::data::{
     COMBAT_EFFECT_DATA, EXTERNAL_ABILITY_DATA, EXTERNAL_ADDON_SKILL_FEATURE_DATA,
     EXTERNAL_ITEM_CLASS_OPTION_DATA, SKILL_DATA, identity_category_matches, stat_type_name_from_id,
 };
-use crate::live::entity_tracker::{InspectSnapshot, SkillRuntimeData};
+use crate::live::entity_tracker::{InspectSnapshot, SkillRuntimeData, forced_crit_conversion};
 use crate::live::stat_type::StatType;
 use crate::live::status_tracker::StatusEffectDetails;
 use crate::models::{CombatEffectAction, CombatEffectCondition, HitFlag, HitOption};
@@ -1123,7 +1123,7 @@ pub struct PlayerStats {
     pub damage_attr_amplifications: Vec<StatData>,
     pub damage_conversion_type: Option<u8>,
     pub evolution_damage_bonus_from_blunt_thorn: StatData,
-    pub evolution_damage_bonus_from_blunt_thorn_cap: f64,
+    pub has_blunt_thorn: bool,
     pub evolution_damage_bonus_from_supersonic_breakthrough: StatData,
     pub evolution_damage_bonus_from_supersonic_breakthrough_cap: f64,
     pub standing_striker_buff_id: u32,
@@ -1208,7 +1208,7 @@ impl Default for PlayerStats {
             damage_attr_amplifications: vec![StatData::default(); DAMAGE_ATTR_SLOTS],
             damage_conversion_type: None,
             evolution_damage_bonus_from_blunt_thorn: StatData::default(),
-            evolution_damage_bonus_from_blunt_thorn_cap: 0.0,
+            has_blunt_thorn: false,
             evolution_damage_bonus_from_supersonic_breakthrough: StatData::default(),
             evolution_damage_bonus_from_supersonic_breakthrough_cap: 0.0,
             standing_striker_buff_id: 0,
@@ -1305,7 +1305,7 @@ impl PlayerStats {
             damage_attr_amplifications,
             damage_conversion_type,
             evolution_damage_bonus_from_blunt_thorn,
-            evolution_damage_bonus_from_blunt_thorn_cap,
+            has_blunt_thorn,
             evolution_damage_bonus_from_supersonic_breakthrough,
             evolution_damage_bonus_from_supersonic_breakthrough_cap,
             standing_striker_buff_id,
@@ -1426,7 +1426,7 @@ impl PlayerStats {
         self.active_ability_features.clear();
         self.damage_conversion_type = None;
         self.evolution_damage_bonus_from_blunt_thorn.clear();
-        self.evolution_damage_bonus_from_blunt_thorn_cap = 0.0;
+        self.has_blunt_thorn = false;
         self.evolution_damage_bonus_from_supersonic_breakthrough
             .clear();
         self.evolution_damage_bonus_from_supersonic_breakthrough_cap = 0.0;
@@ -1872,9 +1872,10 @@ impl PlayerStats {
             self_effects,
             target_effects,
         );
-        self.evaluate_addon_skill_features(
+        let conversion = self.evaluate_addon_skill_features(
             skill_id,
             skill_real_id,
+            skill_effect_id,
             skill_groups,
             skill_real_groups,
             runtime_data,
@@ -1887,6 +1888,7 @@ impl PlayerStats {
             runtime_data,
             eval_tick_ms,
             include_next_skill,
+            conversion,
         );
     }
 
@@ -2446,10 +2448,18 @@ impl PlayerStats {
         &mut self,
         skill_id: u32,
         skill_real_id: u32,
+        skill_effect_id: u32,
         skill_groups: &[u32],
         skill_real_groups: &[u32],
         runtime_data: Option<&SkillRuntimeData>,
-    ) {
+    ) -> Option<f64> {
+        let mut conversion = runtime_data.and_then(|runtime| {
+            let rates = &runtime.forced_crit_conversion_by_effect;
+            rates
+                .get(&skill_effect_id)
+                .or_else(|| rates.get(&0))
+                .copied()
+        });
         for active in self.active_addon_skill_features_for_hit(runtime_data) {
             let Some(feature) = EXTERNAL_ADDON_SKILL_FEATURE_DATA.get(&active.feature_id) else {
                 continue;
@@ -2465,9 +2475,19 @@ impl PlayerStats {
                 ) {
                     continue;
                 }
-                self.apply_addon_skill_feature(row, active.owner_id);
+                if row.feature_type == "change_forced_critical" {
+                    if !row.target_mode_type.eq_ignore_ascii_case("b")
+                        && let Some((effect, rate)) = forced_crit_conversion(&row.parameters)
+                        && (effect == 0 || effect == skill_effect_id)
+                    {
+                        conversion = Some(rate);
+                    }
+                } else {
+                    self.apply_addon_skill_feature(row, active.owner_id);
+                }
             }
         }
+        conversion
     }
 
     fn active_addon_skill_features_for_hit(
@@ -2620,6 +2640,34 @@ impl PlayerStats {
         }
     }
 
+    pub(super) fn passive_flat_evolution(&self, node_id: u32, feature_type: &str) -> Option<f64> {
+        let feature = self
+            .active_ability_features
+            .iter()
+            .find(|f| normalize_feature_type(&f.feature_type) == feature_type)?;
+        let level = crate::data::EXTERNAL_ARK_PASSIVE_DATA
+            .get(&node_id)?
+            .levels
+            .get(&feature.level)?;
+        let flat = level
+            .addons
+            .iter()
+            .find(|a| a.addon_type == "stat" && a.stat_type == "evolution_dam_rate")?;
+        Some(flat.key_value as f64 / 10000.0)
+    }
+
+    /// The flat evolution stat belongs to the passive, while the cap and conversion belong to its ability.
+    pub(super) fn without_blunt_thorn(&self) -> Option<impl Fn(&mut Self)> {
+        const BLUNT_THORN_NODE: u32 = 1040100;
+        let flat = self.passive_flat_evolution(BLUNT_THORN_NODE, "blocky_thorn")?;
+        Some(move |stats: &mut Self| {
+            stats
+                .active_ability_features
+                .retain(|f| normalize_feature_type(&f.feature_type) != "blocky_thorn");
+            stats.evolution_damage.add_self(-flat, StatSource::StatDiff);
+        })
+    }
+
     fn evaluate_addon_ability_features(
         &mut self,
         skill_id: u32,
@@ -2629,6 +2677,7 @@ impl PlayerStats {
         runtime_data: Option<&SkillRuntimeData>,
         eval_tick_ms: i64,
         include_next_skill: bool,
+        forced_crit_conversion: Option<f64>,
     ) {
         let skill_identity_category = self.resolve_skill_identity_category(skill_id, runtime_data);
         let skill_real_identity_category =
@@ -2694,10 +2743,10 @@ impl PlayerStats {
                     }
                 }
                 "dagger_critical" => {
-                    if let Some(value) = active.values.first() {
-                        self.critical_hit_rate.add(
-                            *value as f64 / 10000.0,
-                            self.owner_id,
+                    for (name, value) in precise_dagger_stats(&active.values) {
+                        self.add_stat_by_name(
+                            name,
+                            value,
                             active.owner_id,
                             StatSource::AbilityFeature(active.feature_type.clone()),
                         );
@@ -2737,8 +2786,7 @@ impl PlayerStats {
                             active.values[1] as f64 / 10000.0;
                         critical_rate_cap_over_to_damage_multiplier_cap =
                             active.values[2] as f64 / 10000.0;
-                        self.evolution_damage_bonus_from_blunt_thorn_cap =
-                            critical_rate_cap_over_to_damage_multiplier_cap;
+                        self.has_blunt_thorn = true;
                     }
                 }
                 "identity_soul_eater_tricall" => {
@@ -3078,6 +3126,15 @@ impl PlayerStats {
                 CompositeTarget::CriticalHitToDamage,
                 CompositeOwnership::PreserveSource,
             );
+        }
+
+        if let Some(rate) = forced_crit_conversion {
+            // Preserve each source's damage credit, then let Blunt Thorn cap the guaranteed crit.
+            let converted = self.critical_hit_rate.multiplied_by_scalar(rate);
+            self.critical_hit_to_damage_rate = self.critical_hit_to_damage_rate.added(&converted);
+            self.critical_hit_rate.clear();
+            self.critical_hit_rate
+                .set_self(1.0, StatSource::SkillTripods);
         }
 
         if critical_rate_cap_over_to_evo_damage_multiplier > 0.0 {
@@ -3991,7 +4048,7 @@ impl PlayerStats {
                 "attack_power_pre_multipliers": debug_float_value(self.calculate_attack_power_pre_multipliers().value()),
                 "self_attack_power": debug_float_value(self.calculate_self_attack_power()),
                 "stat_sheet_attack_power": debug_float_value(self.calculate_stat_sheet_attack_power()),
-                "evolution_damage_bonus_from_blunt_thorn_cap": debug_float_value(self.evolution_damage_bonus_from_blunt_thorn_cap),
+                "has_blunt_thorn": self.has_blunt_thorn,
                 "evolution_damage_bonus_from_supersonic_breakthrough_cap": debug_float_value(self.evolution_damage_bonus_from_supersonic_breakthrough_cap),
                 "standing_striker_buff_id": self.standing_striker_buff_id,
                 "move_speed_to_damage_bonus_capped": debug_float_value(Self::calculate_move_speed_to_damage_bonus(
@@ -5234,6 +5291,19 @@ fn is_critical(hit_flag: &HitFlag) -> bool {
     matches!(hit_flag, HitFlag::CRITICAL | HitFlag::DOT_CRITICAL)
 }
 
+pub(super) fn precise_dagger_stats(values: &[i64]) -> impl Iterator<Item = (&'static str, i64)> {
+    // Both values are magnitudes in basis points. Only crit damage is a penalty.
+    values
+        .first()
+        .map(|&bonus| ("critical_hit_rate", bonus))
+        .into_iter()
+        .chain(
+            values
+                .get(1)
+                .map(|&penalty| ("critical_dam_rate", -penalty)),
+        )
+}
+
 fn normalize_feature_type(feature_type: &str) -> &str {
     feature_type.strip_prefix("ap_").unwrap_or(feature_type)
 }
@@ -5704,6 +5774,24 @@ mod code_port_tests {
 }
 
 #[cfg(test)]
+mod precise_dagger_tests {
+    use super::{PlayerStats, StatSource};
+
+    #[test]
+    fn precise_dagger_uses_the_magnitude_in_the_second_value() {
+        crate::live::test_data::initialize();
+        let mut stats = PlayerStats::default();
+        stats.critical_hit_rate.set_self(0.9, StatSource::Test);
+        stats.critical_damage_rate.set_self(1.5, StatSource::Test);
+        stats.add_ability_feature("dagger_critical", 1, &[1800, 450], 1);
+        stats.evaluate_addon_ability_features(0, 0, &[], &[], None, 0, false, None);
+        assert!((stats.critical_hit_rate.value() - 1.08).abs() < 1e-9);
+        assert!((stats.crit_multiplier(0, 1.0) - 2.455).abs() < 1e-9);
+        assert!((stats.crit_multiplier(0, 2.0) - 3.91).abs() < 1e-9);
+    }
+}
+
+#[cfg(test)]
 mod gravity_training_tests {
     use super::{PlayerStats, StatSource};
     use crate::live::entity_tracker::SkillRuntimeData;
@@ -5727,6 +5815,7 @@ mod gravity_training_tests {
             Some(&runtime_data),
             0,
             true,
+            None,
         );
         stats.critical_hit_rate.value()
     }

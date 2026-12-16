@@ -54,6 +54,12 @@ pub fn initialize() {
         EXTERNAL_SKILL_FEATURE_DATA
             .set(read("SkillFeature.json"))
             .unwrap();
+        EXTERNAL_ARK_PASSIVE_DATA
+            .set(read("ArkPassive.json"))
+            .unwrap();
+        EXTERNAL_ADDON_SKILL_FEATURE_DATA
+            .set(read("AddonSkillFeature.json"))
+            .unwrap();
         COMBAT_EFFECT_DATA.set(read("CombatEffect.json")).unwrap();
         let mut abilities: HashMap<u32, crate::models::ExternalAbilityData> = read("Ability.json");
         abilities.insert(

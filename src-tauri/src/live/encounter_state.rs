@@ -90,8 +90,10 @@ struct DamageDataAccumulator {
     main_stat_1000_damage_: StatDamageContribution,
     raid_captain_efficiency_: StatDamageContribution,
     blunt_thorn_efficiency_: StatDamageContribution,
+    blunt_thorn_damage_gain_: StatDamageContribution,
     supersonic_breakthrough_efficiency_: StatDamageContribution,
     standing_striker_efficiency_: StatDamageContribution,
+    standing_striker_damage_gain_: StatDamageContribution,
     casts_: i64,
     skill_casts_: i64,
     skill_to_damage_map_: HashMap<u32, SkillStatsDump>,
@@ -142,8 +144,10 @@ struct DamageDataDump {
     main_stat_1000_damage_: StatDamageDump,
     raid_captain_efficiency_: StatDamageDump,
     blunt_thorn_efficiency_: StatDamageDump,
+    blunt_thorn_damage_gain_: StatDamageDump,
     supersonic_breakthrough_efficiency_: StatDamageDump,
     standing_striker_efficiency_: StatDamageDump,
+    standing_striker_damage_gain_: StatDamageDump,
     ally_identity_damage_power_1percent_damage_: StatDamageDump,
     ally_attack_power_power_1percent_damage_: StatDamageDump,
     ally_brand_power_1percent_damage_: StatDamageDump,
@@ -1568,11 +1572,17 @@ impl EncounterState {
             .blunt_thorn_efficiency_
             .merge(source.blunt_thorn_efficiency_);
         target
+            .blunt_thorn_damage_gain_
+            .merge(source.blunt_thorn_damage_gain_);
+        target
             .supersonic_breakthrough_efficiency_
             .merge(source.supersonic_breakthrough_efficiency_);
         target
             .standing_striker_efficiency_
             .merge(source.standing_striker_efficiency_);
+        target
+            .standing_striker_damage_gain_
+            .merge(source.standing_striker_damage_gain_);
         target.casts_ += source.casts_;
         target.skill_casts_ += source.skill_casts_;
         for (skill_id, source_skill) in source.skill_to_damage_map_ {
@@ -2243,11 +2253,17 @@ impl EncounterState {
                 .blunt_thorn_efficiency_
                 .merge(stat_damage_metrics.blunt_thorn_efficiency);
             entry
+                .blunt_thorn_damage_gain_
+                .merge(stat_damage_metrics.blunt_thorn_damage_gain);
+            entry
                 .supersonic_breakthrough_efficiency_
                 .merge(stat_damage_metrics.supersonic_breakthrough_efficiency);
             entry
                 .standing_striker_efficiency_
                 .merge(stat_damage_metrics.standing_striker_efficiency);
+            entry
+                .standing_striker_damage_gain_
+                .merge(stat_damage_metrics.standing_striker_damage_gain);
         }
 
         let Some(result) = rdps_result else {
@@ -2511,6 +2527,12 @@ impl EncounterState {
                     .get(&entity.name)
                     .map(|acc| acc.atropine_damage_bonus_)
                     .unwrap_or_default();
+                let blunt_thorn_damage_gain = accumulators
+                    .get(&entity.name)
+                    .map(|acc| acc.blunt_thorn_damage_gain_);
+                let standing_striker_damage_gain = accumulators
+                    .get(&entity.name)
+                    .map(|acc| acc.standing_striker_damage_gain_);
                 let npc_windows = accumulators
                     .get(&entity.name)
                     .map(|acc| acc.npc_windows_)
@@ -2605,6 +2627,8 @@ impl EncounterState {
                 };
                 let hyper_awakening_damage = entity.damage_stats.hyper_awakening_damage;
                 ContributionSplit {
+                    blunt_thorn_damage_gain,
+                    standing_striker_damage_gain,
                     npc_windows,
                     atropine_damage_bonus,
                     attribute_atropine_attack_power_to_potion:
@@ -2721,11 +2745,17 @@ impl EncounterState {
             let blunt_thorn_efficiency_ = accumulator
                 .map(|value| StatDamageDump::from(value.blunt_thorn_efficiency_))
                 .unwrap_or_default();
+            let blunt_thorn_damage_gain_ = accumulator
+                .map(|value| StatDamageDump::from(value.blunt_thorn_damage_gain_))
+                .unwrap_or_default();
             let supersonic_breakthrough_efficiency_ = accumulator
                 .map(|value| StatDamageDump::from(value.supersonic_breakthrough_efficiency_))
                 .unwrap_or_default();
             let standing_striker_efficiency_ = accumulator
                 .map(|value| StatDamageDump::from(value.standing_striker_efficiency_))
+                .unwrap_or_default();
+            let standing_striker_damage_gain_ = accumulator
+                .map(|value| StatDamageDump::from(value.standing_striker_damage_gain_))
                 .unwrap_or_default();
             let skill_to_damage_map_ = if let Some(accumulator) = accumulator {
                 accumulator.skill_to_damage_map_.clone()
@@ -2805,8 +2835,10 @@ impl EncounterState {
                     main_stat_1000_damage_,
                     raid_captain_efficiency_,
                     blunt_thorn_efficiency_,
+                    blunt_thorn_damage_gain_,
                     supersonic_breakthrough_efficiency_,
                     standing_striker_efficiency_,
+                    standing_striker_damage_gain_,
                     damage_done_under_atk_power_: 0,
                     damage_done_under_brand_: 0,
                     damage_done_under_identity_: 0,
@@ -6179,6 +6211,68 @@ mod tests {
     }
 
     use super::adjusted_extreme_difficulty;
+
+    #[test]
+    fn blunt_thorn_preserves_comparison_and_coverage_through_merges_and_saved_json() {
+        use super::*;
+        let mut totals = DamageDataAccumulator::default();
+        for (observed, without, with_node) in [(220000, 301300, 396000), (433500, 800000, 780300)] {
+            let mut source = DamageDataAccumulator::default();
+            source
+                .blunt_thorn_efficiency_
+                .damage_done_by_stat_plus_value = observed;
+            source.blunt_thorn_damage_gain_.damage_done_by_stat = without;
+            source
+                .blunt_thorn_damage_gain_
+                .damage_done_by_stat_plus_value = with_node;
+            EncounterState::merge_damage_data_accumulator(&mut totals, source);
+        }
+        let split = ContributionSplit {
+            blunt_thorn_efficiency: totals.blunt_thorn_efficiency_,
+            blunt_thorn_damage_gain: Some(totals.blunt_thorn_damage_gain_),
+            ..Default::default()
+        };
+        let mut saved = serde_json::to_value(split).unwrap();
+        assert_eq!(
+            saved["bluntThornEfficiency"]["damageDoneByStatPlusValue"],
+            653500
+        );
+        assert_eq!(saved["bluntThornDamageGain"]["damageDoneByStat"], 1101300);
+        assert_eq!(
+            saved["bluntThornDamageGain"]["damageDoneByStatPlusValue"],
+            1176300
+        );
+        saved
+            .as_object_mut()
+            .unwrap()
+            .remove("bluntThornDamageGain");
+        let old: ContributionSplit = serde_json::from_value(saved).unwrap();
+        assert!(old.blunt_thorn_damage_gain.is_none());
+    }
+
+    #[test]
+    fn standing_striker_gain_survives_merges_and_saved_json_separately_from_utilization() {
+        use super::*;
+        let mut totals = DamageDataAccumulator::default();
+        for (damage, stacked) in [(142000.0, 0.0), (151000.0, 9000.0)] {
+            let mut source = DamageDataAccumulator::default();
+            source.standing_striker_efficiency_.add(9000.0, stacked);
+            source.standing_striker_damage_gain_.add(damage, 130000.0);
+            EncounterState::merge_damage_data_accumulator(&mut totals, source);
+        }
+        let split = ContributionSplit {
+            standing_striker_efficiency: totals.standing_striker_efficiency_,
+            standing_striker_damage_gain: Some(totals.standing_striker_damage_gain_),
+            ..Default::default()
+        };
+        let saved = serde_json::to_value(split).unwrap();
+        assert_eq!(saved["standingStrikerEfficiency"]["damageDoneByStat"], 9000);
+        let gain = &saved["standingStrikerDamageGain"];
+        assert_eq!(gain["damageDoneByStat"], 260000);
+        assert_eq!(gain["damageDoneByStatPlusValue"], 293000);
+        let old: ContributionSplit = serde_json::from_str("{}").unwrap();
+        assert!(old.standing_striker_damage_gain.is_none());
+    }
 
     #[test]
     fn atropine_contributions_survive_merges_snapshots_and_debug_serialization() {

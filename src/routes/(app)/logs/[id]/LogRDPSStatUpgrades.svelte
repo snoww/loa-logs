@@ -37,11 +37,32 @@
       return increaseB - increaseA;
     })
   );
+
+  type GainRow = [string, StatDamageContribution | "Not Equipped" | "No Data"];
+
+  // Include damage outside the comparison, such as Hyper Awakening, on both sides.
+  function nodeGain(
+    total: number,
+    efficiency: StatDamageContribution | undefined,
+    comparison: StatDamageContribution | undefined,
+    tracked = comparison?.damageDoneByStatPlusValue
+  ): GainRow[1] {
+    if (!efficiency) return "No Data";
+    if (!efficiency.damageDoneByStatPlusValue) return "Not Equipped";
+    if (!comparison?.damageDoneByStatPlusValue || !tracked || tracked > total) return "No Data";
+    const unchanged = total - tracked;
+    return {
+      damageDoneByStat: comparison.damageDoneByStat + unchanged,
+      damageDoneByStatPlusValue: comparison.damageDoneByStatPlusValue + unchanged
+    };
+  }
+
   const miscellaneousGains = $derived.by(() => {
-    const gains: Record<"stagger" | "npc_damage" | "atropine", [string, StatDamageContribution][]> = {
+    const gains: Record<"stagger" | "npc_damage" | "atropine" | "ark_passive", GainRow[]> = {
       stagger: [],
       npc_damage: [],
-      atropine: []
+      atropine: [],
+      ark_passive: []
     };
     if (split.npcWindows && split.npcWindows.trackedHits > 0) {
       gains.stagger.push(
@@ -53,6 +74,22 @@
     }
     if (split.atropineDamageBonus && split.atropineDamageBonus.damageDoneByStatPlusValue > 0) {
       gains.atropine.push(["Atropine Attack Power Bonus", split.atropineDamageBonus]);
+    }
+
+    const total = player.damageStats.damageDealt;
+    const thorn = split.bluntThornEfficiency;
+    const sonic = split.supersonicBreakthroughEfficiency;
+    const striker = split.standingStrikerEfficiency;
+    if (thorn || sonic || striker) {
+      // The speed conversion is the entire Supersonic bonus, already saved as the utilization numerator.
+      const speedGain = sonic?.damageDoneByStatPlusValue
+        ? { damageDoneByStat: total - sonic.damageDoneByStat, damageDoneByStatPlusValue: total }
+        : undefined;
+      gains.ark_passive.push(
+        ["Blunt Thorn", nodeGain(total, thorn, split.bluntThornDamageGain, thorn?.damageDoneByStatPlusValue)],
+        ["Supersonic Breakthrough", nodeGain(total, sonic, speedGain)],
+        ["Standing Striker", nodeGain(total, striker, split.standingStrikerDamageGain)]
+      );
     }
     return gains;
   });
@@ -117,18 +154,22 @@
   </div>
 </Card>
 
-{#snippet miscBlock(entries: [string, StatDamageContribution][], title: string)}
+{#snippet miscBlock(entries: GainRow[], title: string)}
   {#if entries.length > 0}
     <span class="col-span-full text-sm text-neutral-400 not-first:mt-2">{title}</span>
 
     {#each entries as [name, value] (name)}
-      {@const gain = value.damageDoneByStatPlusValue - value.damageDoneByStat}
       <span class="text-sm">{name}</span>
-      <span class="text-right font-mono text-sm">
-        +{abbreviateNumber(gain)} ({value.damageDoneByStat > 0
-          ? ((100 * gain) / value.damageDoneByStat).toFixed(2)
-          : "0.00"}%)
-      </span>
+      {#if typeof value === "string"}
+        <span class="text-right text-sm text-neutral-400">{value}</span>
+      {:else}
+        {@const gain = value.damageDoneByStatPlusValue - value.damageDoneByStat}
+        <span class="text-right font-mono text-sm" class:text-red-400={gain < 0}>
+          {gain < 0 ? "-" : "+"}{abbreviateNumber(Math.abs(gain))} ({value.damageDoneByStat > 0
+            ? ((100 * gain) / value.damageDoneByStat).toFixed(2)
+            : "0.00"}%)
+        </span>
+      {/if}
     {/each}
   {/if}
 {/snippet}
@@ -140,9 +181,15 @@
       <Tooltipped>
         {#snippet tooltip()}
           <div class="max-w-[400px] text-left text-sm">
-            Damage gained compared with the same hits after removing only the listed bonus. These gains can overlap and
-            should not be added together. Atropine measures attack power only, attack speed bonus portion is not
-            included.
+            <p>
+              Each row compares your total damage with the same hits after removing that bonus. Gains can overlap.
+              Atropine counts only its attack power bonus.
+            </p>
+            <p class="mt-2">
+              Blunt Thorn uses average crit outcomes with and without its flat bonus, excess crit conversion and crit
+              cap. Supersonic Breakthrough counts damage from speed conversion. Standing Striker includes flat and
+              stacked Evolution Damage and excludes party Brand Power.
+            </p>
           </div>
         {/snippet}
         <IconInfo class="size-4" />
@@ -152,6 +199,7 @@
       {@render miscBlock(miscellaneousGains.stagger, "Stagger Bonus Damage")}
       {@render miscBlock(miscellaneousGains.npc_damage, "Boss Mechanics")}
       {@render miscBlock(miscellaneousGains.atropine, "Battle Items")}
+      {@render miscBlock(miscellaneousGains.ark_passive, "Ark Passive")}
     </div>
   </Card>
 {/if}

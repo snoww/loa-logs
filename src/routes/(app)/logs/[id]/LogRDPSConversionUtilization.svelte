@@ -1,17 +1,14 @@
 <script lang="ts">
+  import { type Snippet } from "svelte";
+
   import Card from "#lib/components/Card.svelte";
   import Tooltipped from "#lib/components/Tooltipped.svelte";
   import { EFTable_ArkPassive } from "#lib/constants/EFTable_ArkPassive.ts";
   import { Engrave } from "#lib/constants/Engrave.ts";
   import { IconInfo } from "#lib/icons.ts";
   import type { ContributionSplit } from "#lib/types.ts";
-  import { type Snippet } from "svelte";
 
-  interface Props {
-    split: ContributionSplit;
-  }
-
-  let { split }: Props = $props();
+  let { split }: { split: ContributionSplit } = $props();
 </script>
 
 {#snippet efficiencySection(icon: string, name: string, tooltipSnippet: Snippet<[number]>, value: number)}
@@ -33,7 +30,13 @@
             {/snippet}
           </Tooltipped>
         </div>
-        <div class="text-sm font-medium">{value === -1 ? "Not Equipped" : `${(value * 100).toFixed(1)}%`}</div>
+        <div class="text-right text-sm font-medium">
+          {#if value === -1}
+            Not Equipped
+          {:else}
+            {(value * 100).toFixed(1)}%
+          {/if}
+        </div>
       </div>
       <div class="w-full rounded-full bg-neutral-700">
         {#if value !== -1}
@@ -87,50 +90,6 @@
   {@render efficiencySection(Engrave[254][1], "Raid Captain Efficiency", rcEfficiencyTooltip, eff)}
 {/snippet}
 
-{#snippet btEfficiencyTooltip(val: number)}
-  <div class="flex max-w-[400px] flex-col gap-2 text-left">
-    <span class="text-sm">
-      Represents how much of the total possible damage gained by the Blunt Thorn Ark Passive node was actually utilized.
-      A value of 0% means that you were never above 80% crit rate, while a value of 100% means that your uncapped crit
-      rate always exceeded the maximum conversion threshold.
-    </span>
-    {#if val !== -1}
-      <span class="text-sm">
-        Your total damage contribution from Blunt Thorn can be calculated by multiplying the utilization by the damage
-        conversion cap of the node. For your utilization of {(val * 100).toFixed(0)}%, the additional evolution-type
-        damage given by Blunt Thorn is:
-      </span>
-      <div>
-        <div class="text-sm">
-          <b>Blunt Thorn Lv. 1</b>
-          <ul class="list-disc pl-5 text-sm">
-            <li>+{(val * 52.5).toFixed(1)}% evolution-type damage</li>
-          </ul>
-        </div>
-        <div class="text-sm">
-          <b>Blunt Thorn Lv. 2</b>
-          <ul class="list-disc pl-5 text-sm">
-            <li>+{(val * 75).toFixed(1)}% evolution-type damage</li>
-          </ul>
-        </div>
-      </div>
-    {:else}
-      <span class="text-sm">This character does not have Blunt Thorn equipped, so no utilization was calculated.</span>
-    {/if}
-  </div>
-{/snippet}
-
-{#snippet btEfficiency()}
-  {@const icon = EFTable_ArkPassive[1040100]![1]}
-  {@const v = split.bluntThornEfficiency!}
-  {#if !v.damageDoneByStatPlusValue}
-    {@render efficiencySection(icon, "Blunt Thorn Utilization", btEfficiencyTooltip, -1)}
-  {:else}
-    {@const eff = v.damageDoneByStat / v.damageDoneByStatPlusValue}
-    {@render efficiencySection(icon, "Blunt Thorn Utilization", btEfficiencyTooltip, eff)}
-  {/if}
-{/snippet}
-
 {#snippet sbEfficiencyTooltip(val: number)}
   <div class="flex max-w-[400px] flex-col gap-2 text-left">
     <span class="text-sm">
@@ -140,9 +99,8 @@
     </span>
     {#if val !== -1}
       <span class="text-sm">
-        Your total damage contribution from Supersonic Breakthrough can be calculated by multiplying the utilization by
-        the damage conversion cap of the node. For your utilization of {(val * 100).toFixed(0)}%, the additional
-        evolution-type damage given by Supersonic Breakthrough is:
+        At {(val * 100).toFixed(0)}% utilization, the average Evolution Damage bonus depends on the node level. See
+        Miscellaneous Damage Gains for the damage added over the fight.
       </span>
       <div>
         <div class="text-sm">
@@ -180,9 +138,8 @@
 {#snippet ssEfficiencyTooltip(val: number)}
   <div class="flex max-w-[400px] flex-col gap-2 text-left">
     <span class="text-sm">
-      Represents how much of the total possible benefit gained by the Standing Striker Ark Passive node was actually
-      utilized. A value of 0% means that you never had any Standing Striker stacks, while a value of 100% means that you
-      had 6 stacks of Standing Striker for the entire fight.
+      Tracks the stack bonus on your hits. At 0% you had no stacks, and at 100% you had all six. The flat bonus applies
+      even at zero stacks and is included in Miscellaneous Damage Gains.
     </span>
     {#if val !== -1}
       <span class="text-sm">
@@ -226,12 +183,11 @@
 
 <Card>
   <div class="flex items-center justify-between bg-black/10 px-3 py-2 font-medium">
-    <div>Stat Conversion Utilization</div>
+    <div>Stat Conversions</div>
   </div>
 
-  <div class="grid h-full grid-rows-4">
+  <div class="grid h-full grid-rows-3">
     {@render rcEfficiency()}
-    {@render btEfficiency()}
     {@render sbEfficiency()}
     {@render ssEfficiency()}
   </div>

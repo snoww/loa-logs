@@ -502,8 +502,12 @@ pub struct ContributionSplit {
     pub main_stat_1000_damage: StatDamageContribution,
     pub raid_captain_efficiency: StatDamageContribution,
     pub blunt_thorn_efficiency: StatDamageContribution,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blunt_thorn_damage_gain: Option<StatDamageContribution>,
     pub supersonic_breakthrough_efficiency: StatDamageContribution,
     pub standing_striker_efficiency: StatDamageContribution,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub standing_striker_damage_gain: Option<StatDamageContribution>,
 }
 
 #[derive(Serialize, Deserialize, Debug, Clone, Default)]

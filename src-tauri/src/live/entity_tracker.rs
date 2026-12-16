@@ -183,6 +183,7 @@ pub struct SkillRuntimeData {
     pub cached_defense_penetration: f64,
     pub cached_critical_hit_damage_bonus_per_skill_effect: HashMap<u32, f64>,
     pub cached_critical_rate_bonus_per_skill_effect: HashMap<u32, f64>,
+    pub forced_crit_conversion_by_effect: HashMap<u32, f64>,
     pub cached_directional_mask: Option<i32>,
     /// Tripod keys (1-8) selected on this skill. Addon rows with a non-zero skill-tier index
     /// apply only while that exact tripod is selected.
@@ -2877,7 +2878,16 @@ impl SkillOptionSnapshot {
 /// 3000 to 8400.
 const MINIMUM_DEFENSE_PENETRATION_OPTION_VALUE: i64 = 1000;
 
+/// Enabled conversions use a percentage of the full crit rate. Effect zero covers the whole skill.
+pub(super) fn forced_crit_conversion(parameters: &[i64]) -> Option<(u32, f64)> {
+    match parameters {
+        &[effect, 1, _, rate, ..] if rate > 0 => Some((effect as u32, rate as f64 / 100.0)),
+        _ => None,
+    }
+}
+
 fn populate_skill_runtime_data(skill_runtime: &mut SkillRuntimeData, skill_id: u32) {
+    skill_runtime.forced_crit_conversion_by_effect.clear();
     skill_runtime.cached_critical_hit_damage_bonus = 0.0;
     skill_runtime.cached_critical_rate_bonus = 0.0;
     skill_runtime.cached_attack_speed_bonus = 0.0;
@@ -2946,6 +2956,13 @@ fn apply_selected_tripod_rows(
                 continue;
             }
             match entry.feature_type.as_str() {
+                "change_forced_critical" => {
+                    if let Some((effect, rate)) = forced_crit_conversion(&entry.parameters) {
+                        skill_runtime
+                            .forced_crit_conversion_by_effect
+                            .insert(effect, rate);
+                    }
+                }
                 "change_dam_critical" => {
                     if entry.parameters.len() > 1 {
                         let skill_effect_id = entry.parameters[0] as u32;
@@ -3351,6 +3368,91 @@ mod tests {
             (trap.owner_id, trap.skill_id, trap.skill_effect_id),
             (91_399_301, 19030, 0)
         );
+    }
+
+    #[test]
+    fn forced_critical_uses_enabled_conversion_rows() {
+        assert_eq!(forced_crit_conversion(&[42, 1, 0, 35]), Some((42, 0.35)));
+        assert_eq!(forced_crit_conversion(&[42, 0, 0, 35]), None);
+        assert_eq!(forced_crit_conversion(&[42]), None);
+        assert_eq!(forced_crit_conversion(&[0, 1, 0, 0]), None);
+    }
+
+    #[test]
+    fn forced_critical_converts_only_matching_tripods_and_addons() {
+        use crate::live::player_stats::StatSource;
+        crate::live::test_data::initialize();
+        for (skill, second, third, effect, addon, forced) in [
+            (34090, 0, 2, 340980, 0, true),
+            (34090, 0, 2, 340900, 0, false),
+            (34550, 3, 0, 345500, 0, true),
+            (34560, 1, 0, 345600, 0, true),
+            (34570, 0, 1, 345700, 0, true),
+            (34580, 2, 0, 345804, 0, true),
+            (34580, 2, 0, 345801, 0, false),
+            (34590, 3, 0, 345900, 0, true),
+            (34590, 2, 0, 345900, 3346200, true),
+            (34590, 2, 0, 345900, 3346300, true),
+            (34590, 1, 0, 345900, 3346200, false),
+            (34650, 0, 0, 346500, 2345800, true),
+            (34590, 0, 0, 345900, 2345800, false),
+        ] {
+            let mut runtime = SkillRuntimeData {
+                skill_option_data: Some(SkillOptionSnapshot {
+                    tripod_index: Some(TripodIndex {
+                        first: 0,
+                        second,
+                        third,
+                    }),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            };
+            populate_skill_runtime_data(&mut runtime, skill);
+            if addon != 0 {
+                runtime.addon_skill_feature_ids.push(addon);
+            }
+            for (own_rate, conversion, thorn) in [(0.45, 0.33, true), (1.1, 0.72, false)] {
+                let mut stats = PlayerStats::default();
+                stats.critical_hit_rate.set_self(own_rate, StatSource::Test);
+                stats
+                    .critical_hit_rate
+                    .add_modification(0.10, 2, StatSource::Test);
+                if thorn {
+                    stats.add_ability_feature("blocky_thorn", 2, &[8000, 14000, 999999], 1);
+                }
+                stats.apply_dynamic_effects(
+                    skill,
+                    skill,
+                    effect,
+                    &[],
+                    &[],
+                    Some(&runtime),
+                    None,
+                    None,
+                    &[],
+                    &[],
+                    0,
+                    false,
+                );
+                let rate = if forced { 1.0 } else { own_rate + 0.1 };
+                assert!(
+                    (stats.critical_hit_rate.value() - rate).abs() < 1e-10,
+                    "{skill}/{effect}/{addon}"
+                );
+                let bonus = if forced { conversion } else { 0.0 };
+                assert!((stats.critical_hit_to_damage_rate.value() - bonus).abs() < 1e-10);
+                let ally = if forced { 0.06 } else { 0.0 };
+                assert!(
+                    (stats.critical_hit_to_damage_rate.get_value_for_entity_id(2) - ally).abs()
+                        < 1e-10
+                );
+                let excess = if thorn && forced { 0.28 } else { 0.0 };
+                assert!(
+                    (stats.evolution_damage_bonus_from_blunt_thorn.value() - excess).abs() < 1e-10
+                );
+            }
+        }
     }
 
     #[test]

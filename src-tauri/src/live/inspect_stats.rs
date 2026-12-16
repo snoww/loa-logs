@@ -136,8 +136,8 @@ fn apply_engravings(result: &PKTPCInspectResult, derived: &mut InspectDerivedSta
                 }
             }
             "dagger_critical" => {
-                if let Some(value) = level_data.values.first() {
-                    add_flat_stat("critical_hit_rate", *value, &HashMap::new(), derived);
+                for (name, value) in super::player_stats::precise_dagger_stats(&level_data.values) {
+                    add_flat_stat(name, value, &HashMap::new(), derived);
                 }
             }
             "spirit_absorption" => {
@@ -1506,6 +1506,28 @@ mod code_port_tests {
             &HashMap::new(),
             &mut InspectDerivedStats::default(),
         );
+    }
+
+    #[test]
+    fn precise_dagger_inspect_keeps_the_rate_bonus_and_subtracts_the_damage_penalty_once() {
+        crate::live::test_data::initialize();
+        let result = PKTPCInspectResult {
+            engraving_datas: vec![meter_defs::defs::EngravingData {
+                id: 1303,
+                level: 13,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let mut snapshot = InspectSnapshot::default();
+        apply_engravings(&result, &mut snapshot.derived_stats);
+        let mut stats = PlayerStats::default();
+        for _ in 0..2 {
+            stats.load_from_snapshot(&snapshot, 1, 202);
+            // Level 13 grants 21 points of crit rate and takes 6 points off a 200% crit.
+            assert!((stats.critical_hit_rate.value() - 0.21).abs() < 1e-9);
+            assert!((stats.critical_damage_rate.value() - 0.94).abs() < 1e-9);
+        }
     }
 
     #[test]

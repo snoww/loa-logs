@@ -365,8 +365,10 @@ export interface ContributionSplit {
   mainStat1000Damage?: StatDamageContribution;
   raidCaptainEfficiency?: StatDamageContribution;
   bluntThornEfficiency?: StatDamageContribution;
+  bluntThornDamageGain?: StatDamageContribution;
   supersonicBreakthroughEfficiency?: StatDamageContribution;
   standingStrikerEfficiency?: StatDamageContribution;
+  standingStrikerDamageGain?: StatDamageContribution;
 }
 
 export interface StatDamageContribution {
