@@ -5778,8 +5778,12 @@ fn adjusted_encounter_extreme_difficulty(
     encounter: &Encounter,
     difficulty: &str,
 ) -> Option<&'static str> {
-    let boss = encounter.entities.get(&encounter.current_boss_name)?;
-    adjusted_extreme_difficulty(&encounter.current_boss_name, difficulty, boss.max_hp)
+    let boss_name = match encounter.current_boss_name.as_str() {
+        "Death Incarnate Kazeros" => "Archdemon Kazeros",
+        name => name,
+    };
+    let boss = encounter.entities.get(boss_name)?;
+    adjusted_extreme_difficulty(boss_name, difficulty, boss.max_hp)
 }
 
 fn adjusted_extreme_difficulty(
@@ -5816,6 +5820,14 @@ fn adjusted_extreme_difficulty(
 
     if boss_name == "Mordum, the Abyssal Punisher" {
         return if max_hp > 5_000_000_000_000 {
+            Some("Extreme Hard")
+        } else {
+            Some("Extreme Normal")
+        };
+    }
+
+    if boss_name == "Archdemon Kazeros" {
+        return if max_hp > 3_500_000_000_000 {
             Some("Extreme Hard")
         } else {
             Some("Extreme Normal")
