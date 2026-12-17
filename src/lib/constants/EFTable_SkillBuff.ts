@@ -17668,7 +17668,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
     [
       [
         "The murderous impulse intensifies. Dagger, Shadow, Swoop Skills, Corrosive Poison, Bleeding Poison, and Heavy Bleeding Damage +",
-        [2, "#99ff99", ["20.0%"]],
+        [2, "#99ff99", ["24.0%"]],
         ". When Chaos Mode ends, the Slaughterer effect also ends."
       ]
     ],
@@ -17679,7 +17679,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
     [
       [
         "The murderous impulse intensifies. Dagger, Shadow, Swoop Skills, Corrosive Poison, Bleeding Poison, and Heavy Bleeding Damage +",
-        [2, "#99ff99", ["40.0%"]],
+        [2, "#99ff99", ["45.0%"]],
         ". When Chaos Mode ends, the Slaughterer effect also ends."
       ]
     ],
@@ -17690,7 +17690,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
     [
       [
         "The murderous impulse intensifies. Dagger, Shadow, Swoop Skills, Corrosive Poison, Bleeding Poison, and Heavy Bleeding Damage +",
-        [2, "#99ff99", ["60.0%"]],
+        [2, "#99ff99", ["66.0%"]],
         ". When Chaos Mode ends, the Slaughterer effect also ends."
       ]
     ],
@@ -19640,6 +19640,19 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
     "lm_skill_01_47"
   ],
   345410: ["Target Weak Point", [["On Crit Hit, incoming Damage +", [2, "#ff9999", ["8.0%"]], "."]], "buff_602"],
+  345534: [
+    "Incoming Damage Reduction",
+    [
+      [
+        "Incoming Phy. Damage -",
+        [2, "#99ff99", [[0, "table_skillfeature requires column name, id, level, and kind arguments"], "%"]],
+        ". Incoming Mag. Damage -",
+        [2, "#99ff99", [[0, "table_skillfeature requires column name, id, level, and kind arguments"], "%"]],
+        "."
+      ]
+    ],
+    "buff_19"
+  ],
   345580: ["Infected Wound", [["Receive Phy. Damage every ", [2, "#ffff99", ["1s"]], "."]], "buff_41"],
   345650: [
     "Shield",
@@ -20399,28 +20412,16 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   3230700: [
     "Destiny: Chain Destruction",
     [
-      [
-        "Chain Destruction Fist Crit Rate +",
-        [2, "#99ff99", [[4, "v0", 1], "%"]],
-        ". Damage +",
-        [2, "#99ff99", [[4, "v1", 1], "%"]],
-        "."
-      ],
-      { v0: ["combateffect_sk", [100, 32307.010000000002]], v1: ["combateffect_sk", [47, 0]] }
+      ["Chain Destruction Fist Damage +", [2, "#99ff99", [[4, "v0", 1], "%"]], "."],
+      { v0: ["combateffect_sk", [100, 32307.010000000002]] }
     ],
     "buff_885"
   ],
   3230800: [
     "Destiny: Chain Destruction",
     [
-      [
-        "Chain Destruction Fist Crit Rate +",
-        [2, "#99ff99", [[4, "v0", 1], "%"]],
-        ". Damage +",
-        [2, "#99ff99", [[4, "v1", 1], "%"]],
-        "."
-      ],
-      { v0: ["combateffect_sk", [100, 32308.010000000002]], v1: ["combateffect_sk", [50, 0]] }
+      ["Chain Destruction Fist Damage +", [2, "#99ff99", [[4, "v0", 1], "%"]], "."],
+      { v0: ["combateffect_sk", [104, 32308.010000000002]] }
     ],
     "buff_885"
   ],
@@ -20763,15 +20764,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   ],
   3341100: [
     "Destiny: Yeon-Style Spear Technique",
-    [
-      [
-        "Focus Skill Crit Rate -",
-        [2, "#ff9999", ["20.0%"]],
-        ". On Focus Skill Crit Hit, Damage to foes +",
-        [2, "#99ff99", ["20.0%"]],
-        "."
-      ]
-    ],
+    [["Focus Skill Damage +", [2, "#99ff99", ["7.0%"]], "."]],
     "buff_884"
   ],
   3341200: ["Destiny: Yeon-Style Flurry", [["Flurry Skill Damage +", [2, "#99ff99", ["28.0%"]], "."]], "buff_885"],
@@ -30434,12 +30427,12 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   192801: ["Atk. Speed Increase", [["Atk. Speed +", [2, "#99ff99", ["5%"]], " per stack."]], "ac_skill_01_35"],
   192810: [
     "Cull",
-    [["Crit Rate +", [2, "#99ff99", ["100%"]], ". Crit Damage +", [2, "#99ff99", ["50%"]], "."]],
+    [["Crit Rate +", [2, "#99ff99", ["20%"]], ". Crit Damage +", [2, "#99ff99", ["50%"]], "."]],
     "ac_skill_01_33"
   ],
   192811: [
     "Cull",
-    [["Crit Rate +", [2, "#99ff99", ["100%"]], ". Crit Damage +", [2, "#99ff99", ["50%"]], "."]],
+    [["Crit Rate +", [2, "#99ff99", ["20%"]], ". Crit Damage +", [2, "#99ff99", ["50%"]], "."]],
     "ac_skill_01_33"
   ],
   192833: [
@@ -43819,7 +43812,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   437701: [
     "Rainbow Umbrella",
     [["Cahni opens a rainbow umbrella and becomes immune to all attacks for ", [2, "#ffff99", ["3s"]], "."]],
-    "po_skill_01_159"
+    "po_skill_01_147"
   ],
   500760: [
     "Covetous Shard",
@@ -48598,9 +48591,9 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   2450000: ["Punisher", [["Damage to foes +", [2, "#99ff99", ["22.0%"]], "."]], "ark_passive_bkf_1"],
   2450001: ["Punisher", [["Damage to foes +", [2, "#99ff99", ["33.0%"]], "."]], "ark_passive_bkf_1"],
   2450002: ["Punisher", [["Damage to foes +", [2, "#99ff99", ["44.0%"]], "."]], "ark_passive_bkf_1"],
-  2450010: ["Predator", [["Crit Damage +", [2, "#99ff99", ["17.0%"]], "."]], "ark_passive_bkf_2"],
-  2450011: ["Predator", [["Crit Damage +", [2, "#99ff99", ["34.0%"]], "."]], "ark_passive_bkf_2"],
-  2450012: ["Predator", [["Crit Damage +", [2, "#99ff99", ["51.0%"]], "."]], "ark_passive_bkf_2"],
+  2450010: ["Predator", [["Crit Damage +", [2, "#99ff99", ["19.0%"]], "."]], "ark_passive_bkf_2"],
+  2450011: ["Predator", [["Crit Damage +", [2, "#99ff99", ["38.0%"]], "."]], "ark_passive_bkf_2"],
+  2450012: ["Predator", [["Crit Damage +", [2, "#99ff99", ["57.0%"]], "."]], "ark_passive_bkf_2"],
   2450080: ["Fear", [["Damage from foes +", [2, "#ff9999", ["1.2%"]], "."]], "ark_passive_bkf_3"],
   2450081: ["Fear", [["Damage from foes +", [2, "#ff9999", ["2.4%"]], "."]], "ark_passive_bkf_3"],
   2450082: ["Fear", [["Damage from foes +", [2, "#ff9999", ["3.6%"]], "."]], "ark_passive_bkf_3"],
@@ -48609,7 +48602,7 @@ export const EFTable_SkillBuff: Record<number, SkillBuff> = {
   2450086: ["Party: Damage Amplification", [["All incoming Damage +", [2, "#ff9999", ["6.0%"]], "."]], "buff_26"],
   2450090: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["4.0%"]], "."]], "ark_passive_bkf_4"],
   2450091: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["8.0%"]], "."]], "ark_passive_bkf_4"],
-  2450092: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["12.0%"]], "."]], "ark_passive_bkf_4"],
+  2450092: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["13.0%"]], "."]], "ark_passive_bkf_4"],
   2450100: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["1.0%"]], " per stack."]], "ark_passive_bkf_5"],
   2450101: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["2.0%"]], " per stack."]], "ark_passive_bkf_5"],
   2450102: ["Burst Enhancement", [["Damage to foes +", [2, "#99ff99", ["3.0%"]], " per stack."]], "ark_passive_bkf_5"],

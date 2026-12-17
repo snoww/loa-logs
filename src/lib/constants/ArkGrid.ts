@@ -16343,13 +16343,11 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         [2, "#bf9ef6", ["Destiny: Chain Destruction"]],
         ".\n",
         [2, "#bf9ef6", ["Destiny: Chain Destruction"]],
-        ": Chain Destruction Fist Crit Rate +",
+        ": Chain Destruction Fist Damage +",
         [2, "#99ff99", [[4, "v0", 1], "%"]],
-        " and Damage +",
-        [2, "#99ff99", [[4, "v1", 1], "%"]],
         "."
       ],
-      { v0: ["combateffect_sk", [100, 32307.010000000002]], v1: ["combateffect_sk", [47, 0]] }
+      { v0: ["combateffect_sk", [100, 32307.010000000002]] }
     ]
   ],
   3230800: [
@@ -16361,13 +16359,11 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         [2, "#bf9ef6", ["Destiny: Chain Destruction"]],
         ".\n",
         [2, "#bf9ef6", ["Destiny: Chain Destruction"]],
-        ": Chain Destruction Fist Crit Rate +",
+        ": Chain Destruction Fist Damage +",
         [2, "#99ff99", [[4, "v0", 1], "%"]],
-        " and Damage +",
-        [2, "#99ff99", [[4, "v1", 1], "%"]],
         "."
       ],
-      { v0: ["combateffect_sk", [100, 32308.010000000002]], v1: ["combateffect_sk", [50, 0]] }
+      { v0: ["combateffect_sk", [104, 32308.010000000002]] }
     ]
   ],
   3230900: [[["Shock Skill Crit Damage +", [2, "#99ff99", ["0.4%"]], "."]]],
@@ -21814,12 +21810,10 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         [2, "#bf9ef6", ["Destiny: Yeon-Style Spear Technique"]],
         " effect.\n",
         [2, "#bf9ef6", ["Destiny: Yeon-Style Spear Technique"]],
-        ": Focus Skill Crit Rate -",
-        [2, "#ff9999", ["20.0%"]],
+        ": Focus Skill Damage +",
+        [2, "#99ff99", ["7.0%"]],
         " for ",
         [2, "#ffff99", ["30.0s"]],
-        ". On Focus Skill Crit Hit, Damage to foes +",
-        [2, "#99ff99", ["20.0%"]],
         "."
       ]
     ]
@@ -22144,9 +22138,11 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
       [
         "With Evolving Technique, Red Dragon's Horn Damage -",
         [2, "#ff9999", ["30.0%"]],
-        ". Crit Rate +",
-        [2, "#99ff99", ["100%"]],
-        "."
+        ". Every attack is a Crit Hit with +",
+        [2, "#99ff99", ["0.6%"]],
+        " Damage for each ",
+        [2, "#99ff99", ["1%"]],
+        " Crit Rate."
       ]
     ]
   ],
@@ -22155,9 +22151,11 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
       [
         "With Evolving Technique, Red Dragon's Horn Damage -",
         [2, "#ff9999", ["30.0%"]],
-        ". Crit Rate +",
-        [2, "#99ff99", ["100%"]],
-        ". Focus Skill Damage +",
+        ". Every attack is a Crit Hit with +",
+        [2, "#99ff99", ["0.6%"]],
+        " Damage for each ",
+        [2, "#99ff99", ["1%"]],
+        " Crit Rate. Focus Skill Damage +",
         [2, "#99ff99", ["1.0%"]],
         "."
       ]
@@ -23103,7 +23101,7 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         "Gain Push Immunity while Executioner's Sword is active. Holy Sword leaves Light's Vestige on foes. Damage from all party members +",
         [2, "#99ff99", ["10%"]],
         " for ",
-        [2, "#ffff99", ["5.0s"]],
+        [2, "#ffff99", ["10.0s"]],
         "."
       ]
     ]
@@ -27228,7 +27226,7 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         " activates, Dimensional Break cooldown -",
         [2, "#99ff99", ["5.0s"]],
         ". Dimensional Break Damage +",
-        [2, "#99ff99", ["10.0%"]],
+        [2, "#99ff99", ["3.0%"]],
         "."
       ]
     ]
@@ -27242,7 +27240,7 @@ export const ArkGridCoreOption: Record<number, ArkGridCoreOption> = {
         " activates, Dimensional Break cooldown -",
         [2, "#99ff99", ["5.0s"]],
         ". Dimensional Break Damage +",
-        [2, "#99ff99", ["13.5%"]],
+        [2, "#99ff99", ["6.5%"]],
         "."
       ]
     ]
