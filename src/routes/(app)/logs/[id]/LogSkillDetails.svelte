@@ -187,7 +187,7 @@
                 {@render stats("FA", fas / cast.hits.length)}
               {/if}
             </div>
-            {#if castCritStats}
+            {#if castCritStats?.multiCritRate}
               <div class="flex items-center gap-2">
                 <QuickTooltip tooltip={critTooltip} tooltipProps={castCritStats}>
                   {@render stats("MC", castCritStats.multiCritRate)}
