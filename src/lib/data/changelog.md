@@ -1,6 +1,6 @@
 <div class="rounded-md flex space-x-2 items-center">
   <div class="text-lg font-semibold text-white">
-    v1.54.3 - November 26h, 2026
+    v1.55.0 - December 16th, 2026
   </div>
   <div class="bg-accent-500 px-2 font-medium rounded-md text-white">
     New
@@ -15,6 +15,12 @@
 
 ### Note: ExitLag users must check the ExitLag Compatibility setting
 
+#### NEW FEATURES
+
+- updated meter for multi-crit patch
+- added multi-crit %, multi-crit dmg %, effective crit % columns (configurable in settings)
+
 #### BUG FIXES AND IMPROVEMENTS
 
-- more speculative fixes for debuffs not applying to party members
+- hovering skill cast chart now shows tooltip
+- all skill effects are now recorded in skill cast charts
