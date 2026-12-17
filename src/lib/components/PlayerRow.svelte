@@ -108,7 +108,7 @@
   </div>
 </td>
 
-{#each logColumns as columnDef}
+{#each logColumns as columnDef (columnDef.headerText)}
   {#if columnDef.show(enc)}
     {@const isActiveSort =
       sortable &&

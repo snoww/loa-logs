@@ -23,10 +23,10 @@
   }
 </script>
 
-<th class="w-20 px-2 text-left font-normal"></th>
+<th class={enc.live ? "w-20" : "w-50"}></th>
 <th class="w-full"></th>
 
-{#each logColumns as columnDef}
+{#each logColumns as columnDef (columnDef.headerText)}
   {#if columnDef.show(enc)}
     {@const sort = sortable ? getSort(columnDef.headerText) : undefined}
     <th

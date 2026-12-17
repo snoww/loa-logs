@@ -4,7 +4,7 @@ import { classNameToClassId } from "./constants/classes";
 import { sumUdpsContributed } from "./skill.svelte";
 import { settings } from "./stores.svelte";
 import { getBaseDamage, getRDamage, timestampToMinutesAndSeconds } from "./utils";
-import { supportSkills } from "./utils/buffs";
+import { hyperAwakeningIds, supportSkills } from "./utils/buffs";
 
 export interface IdentityBrandInfo {
   bDmg: number;
@@ -136,14 +136,13 @@ export class EncounterState {
     let anyUnbuffedDamage = false;
     let anyRdpsContributionsRaw = false;
     const supportNames = new Set<string>();
+    const byDamage = this.curSettings.positionalDmgPercent;
 
     for (const p of this.players) {
       const ds = p.damageStats;
       const ss = p.skillStats;
       if (p.isDead) anyDead = true;
       if (ds.deaths > 1 || (ds.deaths > 0 && !p.isDead)) multipleDeaths = true;
-      if (ss.frontAttacks > 0) anyFrontAtk = true;
-      if (ss.backAttacks > 0) anyBackAtk = true;
       if (ss.counters > 0) anyCounters = true;
       const intr = ss.interrupts;
       if (intr && intr.paralysis + intr.push + intr.crowdControl + intr.grab + intr.other > 0) {
@@ -159,11 +158,19 @@ export class EncounterState {
       if (ds.unbuffedDamage > 0) anyUnbuffedDamage = true;
       if (ds.rdpsDamageGiven > 0 || ds.rdpsDamageReceived > 0) anyRdpsContributionsRaw = true;
 
+      // Match the positional percentages in EntityState, before rounding.
+      let eligible = byDamage ? ds.damageDealt - (ds.hyperAwakeningDamage ?? 0) : ss.hits;
+      let isSupport = false;
       for (const skill of Object.values(p.skills)) {
-        if (sumUdpsContributed(skill, [1, 3, 5]) > 0) {
-          supportNames.add(p.name);
-          break;
+        isSupport ||= sumUdpsContributed(skill) > 0;
+        if (skill.special || (!byDamage && (skill.isHyperAwakening || hyperAwakeningIds.has(skill.id)))) {
+          eligible -= byDamage ? skill.totalDamage : skill.hits;
         }
+      }
+      if (isSupport) supportNames.add(p.name);
+      if (p.entityType === EntityType.PLAYER && eligible > 0) {
+        anyFrontAtk ||= (byDamage ? ds.frontAttackDamage : ss.frontAttacks) >= eligible / 10;
+        anyBackAtk ||= (byDamage ? ds.backAttackDamage : ss.backAttacks) >= eligible / 10;
       }
     }
 
