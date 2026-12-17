@@ -8,7 +8,8 @@
   import { IconInfo } from "#lib/icons.ts";
   import type { ContributionSplit } from "#lib/types.ts";
 
-  let { split }: { split: ContributionSplit } = $props();
+  let { split, beforeMulticrit }: { split: ContributionSplit; beforeMulticrit: boolean } = $props();
+  const thorn = $derived(beforeMulticrit ? split.bluntThornEfficiency : undefined);
 </script>
 
 {#snippet efficiencySection(icon: string, name: string, tooltipSnippet: Snippet<[number]>, value: number)}
@@ -88,6 +89,24 @@
 {#snippet rcEfficiency()}
   {@const eff = split.raidCaptainEfficiency!.damageDoneByStat / split.raidCaptainEfficiency!.damageDoneByStatPlusValue}
   {@render efficiencySection(Engrave[254][1], "Raid Captain Efficiency", rcEfficiencyTooltip, eff)}
+{/snippet}
+
+{#snippet btEfficiencyTooltip(val: number)}
+  <div class="flex max-w-[400px] flex-col gap-2 text-left text-sm">
+    <span>
+      Blunt Thorn converted crit rate above 80% into Evolution Damage. A value of 100% means that your uncapped crit
+      rate reached the maximum conversion threshold for the entire fight.
+    </span>
+    {#if val !== -1}
+      <span
+        >At {(val * 100).toFixed(0)}% utilization, the average Evolution Damage bonus depends on the node level.</span
+      >
+      <div><b>Blunt Thorn Lv. 1</b> +{(val * 52.5).toFixed(1)}% evolution-type damage</div>
+      <div><b>Blunt Thorn Lv. 2</b> +{(val * 75).toFixed(1)}% evolution-type damage</div>
+    {:else}
+      <span>This character does not have Blunt Thorn equipped, so no utilization was calculated.</span>
+    {/if}
+  </div>
 {/snippet}
 
 {#snippet sbEfficiencyTooltip(val: number)}
@@ -186,8 +205,12 @@
     <div>Stat Conversions</div>
   </div>
 
-  <div class="grid h-full grid-rows-3">
+  <div class="grid h-full auto-rows-fr">
     {@render rcEfficiency()}
+    {#if thorn}
+      {@const eff = thorn.damageDoneByStatPlusValue ? thorn.damageDoneByStat / thorn.damageDoneByStatPlusValue : -1}
+      {@render efficiencySection(EFTable_ArkPassive[1040100]![1], "Blunt Thorn Utilization", btEfficiencyTooltip, eff)}
+    {/if}
     {@render sbEfficiency()}
     {@render ssEfficiency()}
   </div>

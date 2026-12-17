@@ -16,7 +16,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { flip } from "svelte/animate";
 
-  import { critTooltip, multiCritColumns } from "./CritColumns.svelte";
+  import { multiCritColumns } from "./CritColumns.svelte";
   import { skillInterruptsTooltip, unbuffedDamageTooltip, unbuffedDpsTooltip } from "./DamageMeterColumns.svelte";
   import PlayerBreakdownHeader from "./PlayerBreakdownHeader.svelte";
   import PlayerBreakdownRow from "./PlayerBreakdownRow.svelte";
@@ -235,9 +235,7 @@
       {/if}
       {#if enc.curSettings.breakdown.critRate}
         <td class="px-1 text-center">
-          <QuickTooltip tooltip={critTooltip} tooltipProps={entityState}>
-            {entityState.critPercentage}<span class="text-xxs text-gray-300">%</span>
-          </QuickTooltip>
+          {entityState.critPercentage}<span class="text-xxs text-gray-300">%</span>
         </td>
       {/if}
       {#if !enc.live && settings.app.logs.breakdown.adjustedCritRate}
@@ -249,11 +247,9 @@
         </td>
       {/if}
       {#each multiCritColumns as column (column.setting)}
-        {#if enc.curSettings.breakdown[column.setting]}
+        {#if enc.curSettings.breakdown[column.setting] && entityState.critStats}
           <td class="px-1 text-center">
-            <QuickTooltip tooltip={critTooltip} tooltipProps={entityState}>
-              {@render column.value(entityState)}
-            </QuickTooltip>
+            {@render column.value(entityState)}
           </td>
         {/if}
       {/each}

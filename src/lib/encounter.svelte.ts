@@ -74,6 +74,10 @@ export class EncounterState {
       .sort((a, b) => b.damageStats.damageDealt - a.damageStats.damageDealt);
   });
 
+  hasCritTiers = $derived(
+    this.playersOnly.some((player) => Object.values(player.skills).some((skill) => skill.critTiers))
+  );
+
   npcBonuses = $derived(
     Object.values(this.encounter?.entities ?? {})
       .filter((entity) => entity.entityType === EntityType.NPC_BONUS && entity.damageStats.rdpsDamageGiven > 0)

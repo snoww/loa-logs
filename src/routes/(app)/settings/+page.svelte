@@ -209,7 +209,7 @@
     category,
     "effectiveCritRate",
     prefix + "Effective Crit Rate",
-    "Show the critical strike rate counting each crit tier. A double crit counts as two crits.",
+    "Show the average number of crits per hit as a percentage. A double crit counts as two, so this can exceed 100%.",
     breakdown
   )}
 {/snippet}

@@ -4,21 +4,18 @@ import { hyperAwakeningIds } from "./buffs";
 
 export const critTierNames = ["Normal", "Single", "Double", "Triple", "Quadruple", "Quintuple"];
 
-export function getCritStats(skills: Skill[]) {
-  const tiers = critTierNames.map((name) => ({ name, hits: 0, damage: 0 }));
+function emptyTiers() {
+  return critTierNames.map((name) => ({ name, hits: 0, damage: 0 }));
+}
+
+function summarizeTiers(tiers: ReturnType<typeof emptyTiers>) {
   let hits = 0;
   let damage = 0;
   let crits = 0;
-  for (const skill of skills) {
-    if (skill.special || skill.isHyperAwakening || hyperAwakeningIds.has(skill.id)) continue;
-    if (!skill.critTiers) continue;
-    for (const [tier, [count, dealt]] of skill.critTiers.entries()) {
-      tiers[tier].hits += count;
-      tiers[tier].damage += dealt;
-      hits += count;
-      damage += dealt;
-      crits += count * tier;
-    }
+  for (const [tier, row] of tiers.entries()) {
+    hits += row.hits;
+    damage += row.damage;
+    crits += row.hits * tier;
   }
   if (!hits) return;
   return {
@@ -31,11 +28,24 @@ export function getCritStats(skills: Skill[]) {
   };
 }
 
-export function castCritSummary(hits: SkillHit[]) {
-  const counts = critTierNames.map(() => 0);
-  for (const hit of hits) counts[hit.criticalTier ?? Number(hit.crit)]++;
-  return counts
-    .map((count, tier) => (count ? `${critTierNames[tier]} ×${count}` : ""))
-    .filter(Boolean)
-    .join(" · ");
+export function getCritStats(skills: Skill[]) {
+  const tiers = emptyTiers();
+  for (const skill of skills) {
+    if (skill.special || skill.isHyperAwakening || hyperAwakeningIds.has(skill.id) || !skill.critTiers) continue;
+    for (const [tier, [hits, damage]] of skill.critTiers.entries()) {
+      tiers[tier].hits += hits;
+      tiers[tier].damage += damage;
+    }
+  }
+  return summarizeTiers(tiers);
+}
+
+export function getCastCritStats(hits: SkillHit[]) {
+  const tiers = emptyTiers();
+  for (const hit of hits) {
+    const row = tiers[hit.criticalTier ?? Number(hit.crit)];
+    row.hits++;
+    row.damage += hit.damage;
+  }
+  return summarizeTiers(tiers);
 }

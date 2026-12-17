@@ -327,9 +327,10 @@
     {/if}
 
     {#if "additionalDamage1percentDamage" in playerBreakdown}
+      {@const beforeMulticrit = encounter.fightStart < Date.parse("2026-12-16T10:00:00Z")}
       <div class="mt-4 grid grid-cols-2 gap-4 {playerBreakdown.npcWindows ? '2xl:grid-cols-3' : ''}">
-        <LogRDPSConversionUtilization split={playerBreakdown} />
-        <LogRDPSStatUpgrades split={playerBreakdown} {player} />
+        <LogRDPSConversionUtilization split={playerBreakdown} {beforeMulticrit} />
+        <LogRDPSStatUpgrades split={playerBreakdown} {player} {beforeMulticrit} />
       </div>
     {/if}
   {/if}

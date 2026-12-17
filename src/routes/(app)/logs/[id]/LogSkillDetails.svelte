@@ -1,5 +1,6 @@
 <script lang="ts">
   import Card from "#lib/components/Card.svelte";
+  import { critTooltip } from "#lib/components/CritColumns.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { middot } from "#lib/components/Snippets.svelte";
   import BuffTooltip from "#lib/components/tooltips/BuffTooltip.svelte";
@@ -8,7 +9,7 @@
   import type { EncounterDamageStats, Entity } from "#lib/types.ts";
   import { abbreviateNumber, customRound, getSkillIcon, timestampToMinutesAndSeconds } from "#lib/utils.ts";
   import { getSkillCastBuffs, getSkillCastSupportBuffs } from "#lib/utils/buffs.ts";
-  import { critTierNames } from "#lib/utils/crit.ts";
+  import { critTierNames, getCastCritStats } from "#lib/utils/crit.ts";
   import { onDestroy } from "svelte";
 
   let {
@@ -23,6 +24,7 @@
   let buffType: buffTypes = $state("Party");
   let skill = $derived(focusedCast.skillId ? player.skills[focusedCast.skillId] : undefined);
   let cast = $derived(skill ? skill.skillCastLog[focusedCast.cast] : undefined);
+  let castCritStats = $derived(skill?.critTiers && cast ? getCastCritStats(cast.hits) : undefined);
   let totalCastDamage = $derived(cast ? cast.hits.map((hit) => hit.damage).reduce((a, b) => a + b, 0) : 0);
   let totalCastUnbuffedDamage = $derived(
     cast ? cast.hits.map((hit) => hit.unbuffedDamage || 0).reduce((a, b) => a + b, 0) : 0
@@ -185,6 +187,17 @@
                 {@render stats("FA", fas / cast.hits.length)}
               {/if}
             </div>
+            {#if castCritStats}
+              <div class="flex items-center gap-2">
+                <QuickTooltip tooltip={critTooltip} tooltipProps={castCritStats}>
+                  {@render stats("MC", castCritStats.multiCritRate)}
+                </QuickTooltip>
+                {@render middot()}
+                {@render stats("MCDMG", castCritStats.multiCritDmg)}
+                {@render middot()}
+                {@render stats("eCRIT", castCritStats.effectiveCritRate)}
+              </div>
+            {/if}
             {#if supportBuffs}
               <div class="flex items-center gap-2">
                 {@render stats("Buff", totalCastDamage > 0 ? supportBuffs.buff / totalCastDamage : 0)}

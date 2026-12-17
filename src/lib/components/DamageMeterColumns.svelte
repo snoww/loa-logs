@@ -5,7 +5,7 @@
   import { EntityType } from "#lib/types.ts";
   import { abbreviateNumber, abbreviateNumberSplit, customRound } from "#lib/utils.ts";
 
-  import { critTooltip, multiCritColumns } from "./CritColumns.svelte";
+  import { multiCritColumns } from "./CritColumns.svelte";
   import { badTooltip, damageValue, fadTooltip, percentValue } from "./Snippets.svelte";
 
   export { skillInterruptsTooltip, unbuffedDamageTooltip, unbuffedDpsTooltip };
@@ -208,7 +208,7 @@
       headerText: "CRIT",
       headerTooltip: "Crit %",
       value: critPct,
-      valueTooltip: critTooltip
+      valueTooltip: null
     },
 
     // Crit damage percentage
@@ -225,8 +225,8 @@
 
     ...multiCritColumns.map((column) => ({
       ...column,
-      show: (enc: EncounterState) => enc.curSettings[column.setting],
-      valueTooltip: critTooltip,
+      show: (enc: EncounterState) => enc.curSettings[column.setting] && enc.hasCritTiers,
+      valueTooltip: null,
       width: "w-14"
     })),
 

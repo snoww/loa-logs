@@ -10,9 +10,10 @@
   interface Props {
     player: Entity;
     split: ContributionSplit;
+    beforeMulticrit: boolean;
   }
 
-  let { split, player }: Props = $props();
+  let { split, player, beforeMulticrit }: Props = $props();
 
   const playerClassMainStat = $derived(["Strength", "Dexterity", "Intelligence"][EFTable_PC[player.classId]![0]]);
 
@@ -85,8 +86,13 @@
       const speedGain = sonic?.damageDoneByStatPlusValue
         ? { damageDoneByStat: total - sonic.damageDoneByStat, damageDoneByStatPlusValue: total }
         : undefined;
+      if (!beforeMulticrit) {
+        gains.ark_passive.push([
+          "Blunt Thorn",
+          nodeGain(total, thorn, split.bluntThornDamageGain, thorn?.damageDoneByStatPlusValue)
+        ]);
+      }
       gains.ark_passive.push(
-        ["Blunt Thorn", nodeGain(total, thorn, split.bluntThornDamageGain, thorn?.damageDoneByStatPlusValue)],
         ["Supersonic Breakthrough", nodeGain(total, sonic, speedGain)],
         ["Standing Striker", nodeGain(total, striker, split.standingStrikerDamageGain)]
       );
@@ -186,9 +192,12 @@
               Atropine counts only its attack power bonus.
             </p>
             <p class="mt-2">
-              Blunt Thorn uses average crit outcomes with and without its flat bonus, excess crit conversion and crit
-              cap. Supersonic Breakthrough counts damage from speed conversion. Standing Striker includes flat and
-              stacked Evolution Damage and excludes party Brand Power.
+              {#if !beforeMulticrit}
+                Blunt Thorn uses average crit outcomes with and without its flat bonus, excess crit conversion and crit
+                cap.
+              {/if}
+              Supersonic Breakthrough counts damage from speed conversion. Standing Striker includes flat and stacked Evolution
+              Damage and excludes party Brand Power.
             </p>
           </div>
         {/snippet}
