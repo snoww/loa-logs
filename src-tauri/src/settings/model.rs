@@ -25,6 +25,8 @@ pub struct GeneralSettings {
     pub hide_meter_on_start: bool,
     pub hide_logs_on_start: bool,
     pub mini: bool,
+    /// mini meter as a wayland layer-shell overlay (linux only, applied on restart)
+    pub mini_overlay: bool,
     pub beta_channel: bool,
     pub exitlag_compat: bool,
     #[serde(flatten)]

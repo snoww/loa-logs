@@ -75,6 +75,15 @@ async fn main() -> Result<()> {
         .plugin(
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(WINDOW_STATE_FLAGS)
+                // the overlay is positioned by miniOverlayGeometry, see OVERLAY_STATE_LABEL
+                .map_label(|label| {
+                    if label == METER_MINI_WINDOW_LABEL && ui::layer_shell::is_active() {
+                        ui::layer_shell::OVERLAY_STATE_LABEL
+                    } else {
+                        label
+                    }
+                })
+                .with_filter(|label| label != ui::layer_shell::OVERLAY_STATE_LABEL)
                 .build(),
         )
         .setup(setup)

@@ -79,6 +79,8 @@ export interface GeneralSettings {
   experimentalFeatures: boolean;
   mini: boolean;
   miniEdit: boolean;
+  miniOverlay: boolean;
+  miniOverlayGeometry: OverlayGeometry;
   autoShow: boolean;
   autoHideDelay: number;
   betaChannel: boolean;
@@ -134,6 +136,14 @@ export interface BuffSettings {
   default: boolean;
 }
 
+/** Mini meter position and size in Wayland overlay mode, relative to the output's top-left corner. */
+export interface OverlayGeometry {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
 export interface AppSettings {
   general: GeneralSettings;
   shortcuts: Shortcuts;
@@ -182,6 +192,8 @@ export const defaultSettings: AppSettings = {
     experimentalFeatures: false,
     mini: false,
     miniEdit: true,
+    miniOverlay: false,
+    miniOverlayGeometry: { x: 0, y: 0, width: 1280, height: 200 },
     autoShow: false,
     autoHideDelay: 5,
     betaChannel: false,

@@ -19,6 +19,7 @@
     "core:window:allow-unminimize",
     "core:window:allow-close",
     "core:window:allow-set-always-on-top",
+    "core:window:allow-set-min-size",
     "clipboard-manager:allow-write-image",
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister-all",
