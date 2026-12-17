@@ -15,6 +15,7 @@ import { sumUdpsContributed } from "./skill.svelte";
 import { settings } from "./stores.svelte";
 import { type Entity, EntityType, type IncapacitatedEvent, type Skill } from "./types";
 import { hyperAwakeningIds } from "./utils/buffs";
+import { getCritStats } from "./utils/crit";
 
 export const IDENTITY_BRAND_SKILL_ID = -210230;
 
@@ -136,6 +137,7 @@ export class EntityState {
     return "";
   });
 
+  critStats = $derived(getCritStats(Object.values(this.entity.skills)));
   critPercentage = $derived.by(() => {
     if (this.hitsWithoutSpecial > 0) {
       return customRound((this.entity.skillStats.crits / this.hitsWithoutSpecial) * 100);

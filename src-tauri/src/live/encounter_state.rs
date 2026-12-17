@@ -1409,6 +1409,13 @@ impl EncounterState {
         target.interrupts.merge(source.interrupts);
         target.hits += source.hits;
         target.crits += source.crits;
+        if let Some(tiers) = source.crit_tiers {
+            let totals = target.crit_tiers.get_or_insert_default();
+            for ((hits, damage), (count, dealt)) in totals.iter_mut().zip(tiers) {
+                *hits += count;
+                *damage += dealt;
+            }
+        }
         if target.adjusted_crit.is_none() {
             target.adjusted_crit = source.adjusted_crit;
         }
@@ -1500,6 +1507,7 @@ impl EncounterState {
             && a.rdps_damage_received == b.rdps_damage_received
             && a.rdps_damage_received_support == b.rdps_damage_received_support
             && a.crit == b.crit
+            && a.critical_tier == b.critical_tier
             && a.back_attack == b.back_attack
             && a.front_attack == b.front_attack
             && a.buffed_by == b.buffed_by
@@ -4299,6 +4307,16 @@ impl EncounterState {
             skill.crits += 1;
             skill.crit_damage += damage;
             skill_hit.crit = true;
+            skill_hit.critical_tier = damage_data
+                .critical_tier
+                .filter(|tier| (2..=5).contains(tier));
+        }
+        if can_crit && !special {
+            // A crit without a tier is a single. Normal hits use tier zero.
+            let tier = skill_hit.critical_tier.unwrap_or(u8::from(skill_hit.crit));
+            let (hits, dealt) = &mut skill.crit_tiers.get_or_insert_default()[usize::from(tier)];
+            *hits += 1;
+            *dealt += damage;
         }
         if hit_option == HitOption::BACK_ATTACK {
             source_entity.skill_stats.back_attacks += 1;
@@ -5730,6 +5748,7 @@ impl EncounterState {
             interrupts: skill.interrupts,
             hits: skill.hits,
             crits: skill.crits,
+            crit_tiers: skill.crit_tiers,
             adjusted_crit: skill.adjusted_crit,
             crit_damage: skill.crit_damage,
             back_attacks: skill.back_attacks,

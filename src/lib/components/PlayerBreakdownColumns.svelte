@@ -6,6 +6,7 @@
   import { abbreviateNumber, abbreviateNumberSplit, customRound, isSupportSpec } from "#lib/utils.ts";
   import { hyperAwakeningIds } from "#lib/utils/buffs.ts";
 
+  import { critTooltip, multiCritColumns } from "./CritColumns.svelte";
   import { damageValue, percentValue } from "./Snippets.svelte";
 
   export function getSortedBreakdownColumns(isSupport: boolean): LogColumn<EntityState, SkillState>[] {
@@ -146,7 +147,7 @@
       headerText: "CRIT",
       headerTooltip: "Crit %",
       value: critPct,
-      valueTooltip: null
+      valueTooltip: critTooltip
     },
 
     // Adjusted Crit %
@@ -172,6 +173,13 @@
       valueTooltip: null,
       width: "w-14"
     },
+
+    ...multiCritColumns.map((column) => ({
+      ...column,
+      show: (enc: EntityState) => enc.encounter.curSettings.breakdown[column.setting],
+      valueTooltip: critTooltip,
+      width: "w-14"
+    })),
 
     // Front Attack %
     {

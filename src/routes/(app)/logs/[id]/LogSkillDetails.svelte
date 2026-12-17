@@ -8,6 +8,7 @@
   import type { EncounterDamageStats, Entity } from "#lib/types.ts";
   import { abbreviateNumber, customRound, getSkillIcon, timestampToMinutesAndSeconds } from "#lib/utils.ts";
   import { getSkillCastBuffs, getSkillCastSupportBuffs } from "#lib/utils/buffs.ts";
+  import { critTierNames } from "#lib/utils/crit.ts";
   import { onDestroy } from "svelte";
 
   let {
@@ -263,7 +264,12 @@
                   <td class="font-mono">
                     <div class="flex items-center gap-1">
                       {#if hit.crit}
-                        <QuickTooltip tooltip="Critical Hit" class="w-fit">C</QuickTooltip>
+                        <QuickTooltip
+                          tooltip={hit.criticalTier
+                            ? `${critTierNames[hit.criticalTier]} Critical Hit`
+                            : "Critical Hit"}
+                          class="w-fit">C{hit.criticalTier ?? ""}</QuickTooltip
+                        >
                       {/if}
                       {#if hit.backAttack}
                         <QuickTooltip tooltip="Back Attack" class="w-fit">B</QuickTooltip>

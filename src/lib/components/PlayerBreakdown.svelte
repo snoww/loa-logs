@@ -16,6 +16,7 @@
   import { openUrl } from "@tauri-apps/plugin-opener";
   import { flip } from "svelte/animate";
 
+  import { critTooltip, multiCritColumns } from "./CritColumns.svelte";
   import { skillInterruptsTooltip, unbuffedDamageTooltip, unbuffedDpsTooltip } from "./DamageMeterColumns.svelte";
   import PlayerBreakdownHeader from "./PlayerBreakdownHeader.svelte";
   import PlayerBreakdownRow from "./PlayerBreakdownRow.svelte";
@@ -234,7 +235,9 @@
       {/if}
       {#if enc.curSettings.breakdown.critRate}
         <td class="px-1 text-center">
-          {entityState.critPercentage}<span class="text-xxs text-gray-300">%</span>
+          <QuickTooltip tooltip={critTooltip} tooltipProps={entityState}>
+            {entityState.critPercentage}<span class="text-xxs text-gray-300">%</span>
+          </QuickTooltip>
         </td>
       {/if}
       {#if !enc.live && settings.app.logs.breakdown.adjustedCritRate}
@@ -245,6 +248,15 @@
           {entityState.critDmgPercentage}<span class="text-xxs text-gray-300">%</span>
         </td>
       {/if}
+      {#each multiCritColumns as column (column.setting)}
+        {#if enc.curSettings.breakdown[column.setting]}
+          <td class="px-1 text-center">
+            <QuickTooltip tooltip={critTooltip} tooltipProps={entityState}>
+              {@render column.value(entityState)}
+            </QuickTooltip>
+          </td>
+        {/if}
+      {/each}
       {#if entityState.anyFrontAttacks && enc.curSettings.breakdown.frontAtk && !enc.curSettings.positionalDmgPercent}
         <td class="px-1 text-center">
           {entityState.faPercentage}<span class="text-xxs text-gray-300">%</span>

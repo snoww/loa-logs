@@ -189,6 +189,30 @@
     </label>
   </div>
 {/snippet}
+{#snippet multiCritOptions(category: string, breakdown = false)}
+  {@const prefix = breakdown ? "Skill " : ""}
+  {@render settingOption(
+    category,
+    "multiCritRate",
+    prefix + "Multicrit Rate",
+    "Show the percentage of hits that crit twice or more",
+    breakdown
+  )}
+  {@render settingOption(
+    category,
+    "multiCritDmg",
+    prefix + "Multicrit Damage",
+    "Show the percentage of damage from hits that crit twice or more",
+    breakdown
+  )}
+  {@render settingOption(
+    category,
+    "effectiveCritRate",
+    prefix + "Effective Crit Rate",
+    "Show the critical strike rate counting each crit tier. A double crit counts as two crits.",
+    breakdown
+  )}
+{/snippet}
 {#snippet scaleOption(tab: string)}
   <div class="flex items-center gap-2 py-1">
     <div>
@@ -502,6 +526,7 @@
         )}
         {@render settingOption("logs", "critRate", "Crit Rate", "Show the critical strike rate")}
         {@render settingOption("logs", "critDmg", "Crit Damage", "Show percentage of damage that crit")}
+        {@render multiCritOptions("logs")}
         {@render settingOption("logs", "frontAtk", "Front Attack", "Show the front attack percentage")}
         {@render settingOption("logs", "backAtk", "Back Attack", "Show the back attack percentage")}
         {@render settingOption(
@@ -595,6 +620,7 @@
           "Show the percentage of damage that crit for the skill",
           true
         )}
+        {@render multiCritOptions("logs", true)}
         {@render settingOption(
           "logs",
           "frontAtk",
@@ -779,6 +805,7 @@
         )}
         {@render settingOption("meter", "critRate", "Crit Rate", "Show the critical strike rate")}
         {@render settingOption("meter", "critDmg", "Crit Damage", "Show percentage of damage that crit")}
+        {@render multiCritOptions("meter")}
         {@render settingOption("meter", "frontAtk", "Front Attack", "Show the front attack percentage")}
         {@render settingOption("meter", "backAtk", "Back Attack", "Show the back attack percentage")}
         {@render settingOption(
@@ -865,6 +892,7 @@
           "Show the percentage of damage that crit for the skill",
           true
         )}
+        {@render multiCritOptions("meter", true)}
         {@render settingOption(
           "meter",
           "frontAtk",

@@ -464,6 +464,7 @@ export interface Skill {
   interrupts?: SkillInterrupts;
   hits: number;
   crits: number;
+  critTiers?: [hits: number, damage: number][];
   adjustedCrit?: number;
   critDamage: number;
   backAttacks: number;
@@ -501,6 +502,7 @@ export interface SkillHit {
   unbuffedDamage?: number;
   stagger?: number;
   crit: boolean;
+  criticalTier?: number;
   backAttack: boolean;
   frontAttack: boolean;
   buffedBy: number[];

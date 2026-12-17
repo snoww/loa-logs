@@ -192,6 +192,7 @@ impl SkillTracker {
             && a.rdps_damage_received == b.rdps_damage_received
             && a.rdps_damage_received_support == b.rdps_damage_received_support
             && a.crit == b.crit
+            && a.critical_tier == b.critical_tier
             && a.back_attack == b.back_attack
             && a.front_attack == b.front_attack
             && a.buffed_by == b.buffed_by

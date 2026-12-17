@@ -3,6 +3,7 @@ import { abbreviateNumberSplit, customRound } from "#lib/utils.ts";
 import type { EntityState } from "./entity.svelte";
 import { settings } from "./stores.svelte";
 import type { Skill } from "./types";
+import { getCritStats } from "./utils/crit";
 
 export class SkillState {
   skill: Skill = $state()!;
@@ -46,6 +47,7 @@ export class SkillState {
 
   skillDamageReduced = $derived(sumUdpsContributed(this.skill, [4, 6]));
 
+  critStats = $derived(getCritStats([this.skill]));
   critPercentage = $derived.by(() => {
     if (this.skill.hits > 0) {
       return customRound((this.skill.crits / this.skill.hits) * 100);

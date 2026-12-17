@@ -25,6 +25,7 @@ import {
 import Heap from "heap-js";
 
 import { defaultOptions } from "../charts";
+import { castCritSummary } from "./crit";
 
 const colors = ["#cc338b", "#A020F0", "#FFA500", "#800000"];
 
@@ -354,7 +355,7 @@ export function getDetailedSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: getSkillTimelineTooltip(entities),
+    tooltip: getSkillTimelineTooltip(entities, player.skills),
     legend: [
       {
         data: [...skills].reverse(),
@@ -450,7 +451,7 @@ export function getDetailedSkillLogChart(
   };
 }
 
-function getSkillTimelineTooltip(entities?: Record<string, Entity>) {
+function getSkillTimelineTooltip(entities?: Record<string, Entity>, skills?: Record<number, Skill>) {
   return {
     trigger: "axis",
     formatter(params: any[]) {
@@ -459,7 +460,10 @@ function getSkillTimelineTooltip(entities?: Record<string, Entity>) {
       const skillTooltips: string[] = [];
       params.forEach((p) => {
         if (p.seriesType === "scatter") {
-          skillTooltips.push(p.seriesName);
+          const skill = skills?.[p.seriesId];
+          const cast = skill?.skillCastLog[p.dataIndex];
+          const summary = skill?.critTiers && cast ? castCritSummary(cast.hits) : "";
+          skillTooltips.push(summary ? `${p.seriesName} · ${summary}` : p.seriesName);
         } else if (!Array.isArray(p.value)) {
           // Incapacitation series are nonzero only while the effect is active.
           if (p.value) skillTooltips.push(p.seriesName);

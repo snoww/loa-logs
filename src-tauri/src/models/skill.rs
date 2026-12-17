@@ -24,6 +24,9 @@ pub struct Skill {
     pub interrupts: SkillInterrupts,
     pub hits: i64,
     pub crits: i64,
+    // (hits, damage) by crit tier, from normal hits (0) through quintuple crits (5).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub crit_tiers: Option<[(u32, i64); 6]>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub adjusted_crit: Option<f64>,
     pub crit_damage: i64,
@@ -118,6 +121,8 @@ pub struct SkillHit {
     #[serde(default)]
     pub rdps_damage_received_support: i64,
     pub crit: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub critical_tier: Option<u8>,
     pub back_attack: bool,
     pub front_attack: bool,
     pub buffed_by: Vec<u32>,

@@ -12,6 +12,9 @@ export interface DisplayFlags {
   damagePercent: boolean;
   critRate: boolean;
   critDmg: boolean;
+  multiCritRate: boolean;
+  multiCritDmg: boolean;
+  effectiveCritRate: boolean;
   frontAtk: boolean;
   backAtk: boolean;
   percentBuffBySup: boolean;
@@ -215,6 +218,9 @@ export const defaultSettings: AppSettings = {
     incapacitatedTime: false,
     critRate: true,
     critDmg: false,
+    multiCritRate: false,
+    multiCritDmg: false,
+    effectiveCritRate: false,
     frontAtk: true,
     backAtk: true,
     counters: false,
@@ -240,6 +246,9 @@ export const defaultSettings: AppSettings = {
       damagePercent: true,
       critRate: true,
       critDmg: false,
+      multiCritRate: false,
+      multiCritDmg: false,
+      effectiveCritRate: false,
       frontAtk: true,
       backAtk: true,
       avgDamage: false,
@@ -280,6 +289,9 @@ export const defaultSettings: AppSettings = {
     incapacitatedTime: true,
     critRate: true,
     critDmg: false,
+    multiCritRate: false,
+    multiCritDmg: false,
+    effectiveCritRate: false,
     frontAtk: true,
     backAtk: true,
     counters: true,
@@ -306,6 +318,9 @@ export const defaultSettings: AppSettings = {
       critRate: true,
       adjustedCritRate: true,
       critDmg: false,
+      multiCritRate: false,
+      multiCritDmg: false,
+      effectiveCritRate: false,
       frontAtk: true,
       backAtk: true,
       avgDamage: true,
