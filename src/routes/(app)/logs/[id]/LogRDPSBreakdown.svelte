@@ -26,6 +26,7 @@
   import { settings } from "#lib/stores.svelte.ts";
   import { EntityType, type Entity } from "#lib/types.ts";
   import { abbreviateNumber, formatEncounterEntityName, getClassIcon } from "#lib/utils.ts";
+  import { contributionPieTooltip } from "#lib/utils/dpsCharts.ts";
 
   interface Props {
     player: Entity;
@@ -224,11 +225,7 @@
 
     return {
       ...defaultPieOptions,
-      tooltip: {
-        trigger: "item",
-        formatter: ({ marker, name, value, percent }: any) =>
-          `${marker} ${name}<br/>${abbreviateNumber(value as number)} (${percent}%)`
-      },
+      tooltip: contributionPieTooltip,
       series: [
         {
           name: "Damage Contribution",

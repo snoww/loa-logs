@@ -1,9 +1,10 @@
 <script lang="ts">
-  import { chartable, type EChartsOptions } from "#lib/charts.ts";
+  import tinygradient from "tinygradient";
+
+  import { chartable, chartTooltipTheme, type EChartsOptions } from "#lib/charts.ts";
   import Card from "#lib/components/Card.svelte";
   import type { ContributionSplit } from "#lib/types.ts";
   import { abbreviateNumber } from "#lib/utils.ts";
-  import tinygradient from "tinygradient";
 
   const redGreenGradient = tinygradient("#FF85A9", "#5794F2", "#2DC88F");
 
@@ -35,10 +36,10 @@
 
     for (let i = 0; i < numPoints; i++) {
       const x = minX + i * step;
-      const exponent = -0.5 * Math.pow((x - expectedDamage) / stdDev, 2);
-      const y = normalizationFactor * Math.exp(exponent);
+      const z = (x - expectedDamage) / stdDev;
+      const y = normalizationFactor * Math.exp(-0.5 * z * z);
 
-      points.push([x, y, i]);
+      points.push([x, y, zToProbability(z) * 100]);
     }
 
     return points;
@@ -75,6 +76,7 @@
         bottom: "16%"
       },
       tooltip: {
+        ...chartTooltipTheme,
         trigger: "axis",
         formatter: (params: any) => {
           const xValue = params[0].value[0];

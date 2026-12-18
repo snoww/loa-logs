@@ -70,6 +70,13 @@ export function chartable(element: HTMLElement, options: EChartsOptions) {
   };
 }
 
+export const chartTooltipTheme = {
+  confine: true,
+  backgroundColor: "#27272a",
+  borderColor: "#52525b",
+  textStyle: { color: "#fafafa", fontSize: 13 }
+};
+
 export const defaultOptions: EChartsOptions = {
   textStyle: {
     fontFamily: "Inter Variable"

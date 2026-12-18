@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { bossHpMap } from "#lib/constants/encounters.ts";
+import { format } from "echarts/core";
+
 import type { EncounterState } from "#lib/encounter.svelte.ts";
 import { type SkillHit, type StatusEffect } from "#lib/types.ts";
 import { abbreviateNumber, customRound, getSkillIcon, timestampToMinutesAndSeconds } from "#lib/utils.ts";
 
-import { defaultOptions } from "../charts";
+import { chartTooltipTheme, defaultOptions } from "../charts";
 import {
   addBardBubbles,
   groupedSynergiesAdd,
@@ -14,6 +15,7 @@ import {
   makeSupportBuffKey,
   supportSkills
 } from "./buffs";
+import { getBossHpTooltip, getTimelineHeader } from "./dpsCharts";
 
 const partyRegex = /^Party (\d)$/;
 const partyColors = ["#54AD56", "#C3B1E1", "#A7C7E7", "#FDFD96"];
@@ -251,6 +253,7 @@ export function getSupportSynergiesOverTimeChart(
       selector: true
     },
     tooltip: {
+      ...chartTooltipTheme,
       trigger: "axis",
       formatter: function (params: any[]) {
         const time = params[0].name;
@@ -258,7 +261,6 @@ export function getSupportSynergiesOverTimeChart(
         const buffToolTips: string[] = [];
         params.forEach((param) => {
           const partyLabel: string = param.seriesName;
-          let value = param.value[1];
           const partyNumber = partyRegex.exec(partyLabel);
           if (partyNumber) {
             const partyId = parseInt(partyNumber[1]) - 1;
@@ -271,40 +273,25 @@ export function getSupportSynergiesOverTimeChart(
                   if (buffedDamage === "0.0") {
                     continue;
                   }
-                  let buffed = `<div class="min-w-[4.5rem] flex items-center">`;
-                  if (buff.sourceIcon) {
-                    buffed += `<img src=${getSkillIcon(buff.sourceIcon)} alt="buff_source_icon" class="size-5 rounded mr-1"/>`;
-                    if (buff.bonus) {
-                      buffed += `[${buff.bonus}%] `;
-                    }
-                  } else {
-                    buffed += `<img src=${getSkillIcon(buff.icon)} alt="buff_icon" class="size-5 rounded mr-1"/>`;
-                  }
-                  buffBreakdown += `${buffed}${buffedDamage}%</div>`;
+                  const icon = getSkillIcon(buff.sourceIcon || buff.icon);
+                  const bonus = buff.sourceIcon && buff.bonus ? `[${buff.bonus}%] ` : "";
+                  buffBreakdown += `<div class="flex min-w-[4.5rem] items-center gap-1 font-mono text-xs text-zinc-300">
+                    <img src="${format.encodeHTML(icon)}" alt="" class="size-5 rounded-sm"/>
+                    <span>${bonus}${buffedDamage}%</span>
+                  </div>`;
                 }
               }
             });
-            const finalBreakdown = `<div class="flex gap-1">${buffBreakdown}</div>`;
-            const finalValue = customRound(value);
-            const finalLabel =
-              `<span class="inline-block mr-1 rounded-full size-2.5" style="background-color:${param.color}"></span>` +
-              partyLabel;
-            buffToolTips.push(`<div class="flex gap-3 w-full justify-between">
-                                <div class="flex gap-3"><div class="w-14">${finalLabel}</div> ${finalBreakdown}</div> <div class="font-bold">${finalValue}%</div>
-                            </div>`);
+            buffToolTips.push(`<div class="mt-1.5 flex items-center gap-3 border-t border-zinc-700 pt-1.5">
+              <span class="font-semibold">${param.marker}${format.encodeHTML(partyLabel)}</span>
+              <div class="flex gap-1">${buffBreakdown}</div>
+              <span class="ml-auto font-mono font-semibold">${customRound(param.value[1])}%</span>
+            </div>`);
           } else {
-            value += "%";
-            if (Object.hasOwn(bossHpMap, partyLabel)) {
-              const bossMaxHpBars = bossHpMap[partyLabel];
-              const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
-              value = `${bossHpBars}x (${value})`;
-            }
-            bossTooltips.push(
-              `<div class="flex"><div class="pr-1 font-bold">${partyLabel}</div><div class="font-bold">${value}</div></div>`
-            );
+            bossTooltips.push(getBossHpTooltip(param));
           }
         });
-        return `<div>${time}</div><div>${bossTooltips.join("")}${buffToolTips.join("")}</div>`;
+        return getTimelineHeader(time, bossTooltips) + buffToolTips.join("");
       }
     },
     xAxis: {

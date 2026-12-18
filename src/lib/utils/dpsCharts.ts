@@ -26,7 +26,7 @@ import {
   timeToSeconds
 } from "#lib/utils.ts";
 
-import { defaultOptions } from "../charts";
+import { chartTooltipTheme, defaultOptions } from "../charts";
 
 const colors = ["#cc338b", "#A020F0", "#FFA500", "#800000"];
 
@@ -120,27 +120,7 @@ export function getAverageDpsChart(
       },
       selector: true
     },
-    tooltip: {
-      trigger: "axis",
-      formatter(params: any[]) {
-        const time = params[0].name;
-        let tooltipStr = `<div>${time}</div><div style="min-width: 10rem">`;
-        const bossTooltips: string[] = [];
-        const playerTooltips: { dps: number; html: string }[] = [];
-        const length = Object.keys(chartablePlayers).length;
-        const totalDps = { value: 0 };
-        params.forEach((param) =>
-          generateTooltip(param, bossTooltips, totalDps, playerTooltips, deathInfo, time, length, entities)
-        );
-        const totalDpsString = `<div style="display:flex; justify-content: space-between;font-weight: 600;"><div style="padding-right: 1rem">Total DPS</div><div>${abbreviateNumber(totalDps.value, 2)}</div></div>`;
-        const playerTooltip = playerTooltips
-          .sort((a, b) => b.dps - a.dps)
-          .map((row) => row.html)
-          .join("");
-        tooltipStr += bossTooltips.join("") + totalDpsString + playerTooltip + "</div>";
-        return tooltipStr;
-      }
-    },
+    tooltip: getDpsTooltip(chartablePlayers.length, deathInfo, entities),
     xAxis: {
       type: "category",
       splitLine: {
@@ -211,27 +191,7 @@ export function getRollingDpsChart(
       },
       selector: true
     },
-    tooltip: {
-      trigger: "axis",
-      formatter(params: any[]) {
-        const time = params[0].name;
-        let tooltipStr = `<div>${time}</div><div style="min-width: 10rem">`;
-        const bossTooltips: string[] = [];
-        const length = Object.keys(chartablePlayers).length;
-        const playerTooltips: { dps: number; html: string }[] = [];
-        const totalDps = { value: 0 };
-        params.forEach((param) =>
-          generateTooltip(param, bossTooltips, totalDps, playerTooltips, deathInfo, time, length, entities)
-        );
-        const totalDpsString = `<div style="display:flex; justify-content: space-between;font-weight: 600;"><div style="padding-right: 1rem">Total DPS</div><div>${abbreviateNumber(totalDps.value, 2)}</div></div>`;
-        const playerTooltip = playerTooltips
-          .sort((a, b) => b.dps - a.dps)
-          .map((row) => row.html)
-          .join("");
-        tooltipStr += bossTooltips.join("") + totalDpsString + playerTooltip + "</div>";
-        return tooltipStr;
-      }
-    },
+    tooltip: getDpsTooltip(chartablePlayers.length, deathInfo, entities),
     xAxis: {
       type: "category",
       splitLine: {
@@ -454,11 +414,8 @@ export function getDetailedSkillLogChart(
 
 function getSkillTimelineTooltip(skills: Skill[], log: "skillCastLog" | "castLog", entities?: Record<string, Entity>) {
   return {
+    ...chartTooltipTheme,
     trigger: "axis",
-    confine: true,
-    backgroundColor: "#27272a",
-    borderColor: "#52525b",
-    textStyle: { color: "#fafafa", fontSize: 13 },
     formatter(params: any[]) {
       const overlays: string[] = [];
       const casts: { timestamp: number; html: string }[] = [];
@@ -477,23 +434,11 @@ function getSkillTimelineTooltip(skills: Skill[], log: "skillCastLog" | "castLog
           // Incapacitation series are nonzero only while the effect is active.
           if (p.value) overlays.push(format.encodeHTML(p.seriesName));
         } else {
-          // Boss HP series
-          let value = p.value[1] + "%";
-          const label = p.seriesName;
-          const bossMaxHpBars =
-            entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
-          if (bossMaxHpBars !== undefined) {
-            const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
-            value = bossHpBars + "x (" + value + ")";
-          }
-          overlays.push(`${p.marker}${format.encodeHTML(label)} &nbsp;${value}`);
+          overlays.push(getBossHpTooltip(p, entities));
         }
       });
       casts.sort((a, b) => a.timestamp - b.timestamp);
-      return `<div class="flex justify-between gap-4 text-xs">
-        <span class="font-mono font-semibold">${format.encodeHTML(params[0].name)}</span>
-        <span class="text-right text-zinc-300">${overlays.join("<br/>")}</span>
-      </div>${casts.map((cast) => cast.html).join("")}`;
+      return getTimelineHeader(params[0].name, overlays) + casts.map((cast) => cast.html).join("");
     }
   };
 }
@@ -657,51 +602,69 @@ export function getOpenerSkills(skills: Skill[], x: number): OpenerSkill[] {
   return result.slice(0, x);
 }
 
-function generateTooltip(
-  param: any,
-  bossTooltips: string[],
-  totalDps: { value: number },
-  playerTooltips: { dps: number; html: string }[],
-  deathInfo: Record<string, DeathInfo[]>,
-  time: string,
-  chartablePlayersLength: number,
-  entities?: Record<string, Entity>
-) {
+export const contributionPieTooltip = {
+  ...chartTooltipTheme,
+  trigger: "item",
+  formatter: ({ marker, name, value, percent }: any) =>
+    `<div class="font-semibold">${marker}${format.encodeHTML(name)}</div>
+    <div class="mt-1.5 flex justify-between gap-4 border-t border-zinc-700 pt-1.5 font-mono">
+      <span class="text-zinc-300">${percent}%</span>
+      <span class="font-semibold">${abbreviateNumber(value)}</span>
+    </div>`
+};
+
+export function getTimelineHeader(time: string, overlays: string[]) {
+  return `<div class="flex justify-between gap-4 text-xs">
+    <span class="font-mono font-semibold">${format.encodeHTML(time)}</span>
+    <span class="text-right text-zinc-300">${overlays.join("<br/>")}</span>
+  </div>`;
+}
+
+export function getBossHpTooltip(param: any, entities?: Record<string, Entity>) {
   const label = param.seriesName;
-  let value = param.value;
-  if (param.seriesIndex >= chartablePlayersLength) {
-    value = value[1] + "%";
-    const bossMaxHpBars = entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
-    if (bossMaxHpBars !== undefined) {
-      const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
-      value = bossHpBars + "x (" + value + ")";
-    }
-    bossTooltips.push(
-      `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem;font-weight: 600;">${label}</div><div style="font-weight: 600;">${value}</div></div>`
-    );
-  } else {
-    const playerDeathInfo = deathInfo[label];
-    const currentTimeMs = timeToSeconds(time) * 1000;
-    const isDead =
-      playerDeathInfo?.some(({ deathTime, deadFor }) => {
-        if (deadFor === null || deadFor === undefined) {
-          return currentTimeMs >= deathTime;
+  const percent = param.value[1];
+  const maxBars = entities?.[label]?.hpBars ?? (Object.hasOwn(bossHpMap, label) ? bossHpMap[label] : undefined);
+  const value = maxBars === undefined ? `${percent}%` : `${Math.floor(maxBars * (percent / 100))}x (${percent}%)`;
+  return `${param.marker}${format.encodeHTML(label)} &nbsp;${format.encodeHTML(value)}`;
+}
+
+function getDpsTooltip(playerCount: number, deathInfo: Record<string, DeathInfo[]>, entities?: Record<string, Entity>) {
+  return {
+    ...chartTooltipTheme,
+    trigger: "axis",
+    formatter(params: any[]) {
+      const time = params[0].name;
+      const currentTimeMs = timeToSeconds(time) * 1000;
+      const bosses: string[] = [];
+      const players: { dps: number; html: string }[] = [];
+      let totalDps = 0;
+      for (const param of params) {
+        if (param.seriesIndex >= playerCount) {
+          bosses.push(getBossHpTooltip(param, entities));
+          continue;
         }
-        const deathEnd = deathTime + deadFor;
-        return currentTimeMs >= deathTime && currentTimeMs <= deathEnd;
-      }) ?? false;
-    const labelWithStatus = isDead ? "💀 " + label : label;
-    const dps = Number(value);
-    totalDps.value += dps;
-    value = abbreviateNumber(value);
-    const coloredLabel =
-      `<span style="display:inline-block;margin-right:5px;border-radius:10px;width:10px;height:10px;background-color:${param.color}"></span>` +
-      labelWithStatus;
-    playerTooltips.push({
-      dps,
-      html: `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem">${coloredLabel}</div><div style="">${value}</div></div>`
-    });
-  }
+        const label = param.seriesName;
+        const isDead = deathInfo[label]?.some(
+          ({ deathTime, deadFor }) =>
+            currentTimeMs >= deathTime && (deadFor == null || currentTimeMs <= deathTime + deadFor)
+        );
+        const dps = Number(param.value);
+        totalDps += dps;
+        const html = `<div class="flex items-center justify-between gap-4 leading-5">
+          <span class="font-semibold">${param.marker}${isDead ? "💀 " : ""}${format.encodeHTML(label)}</span>
+          <span class="font-mono text-zinc-300">${abbreviateNumber(dps)}</span>
+        </div>`;
+        players.push({ dps, html });
+      }
+      players.sort((a, b) => b.dps - a.dps);
+      return `${getTimelineHeader(time, bosses)}
+        <div class="mt-1.5 flex justify-between gap-4 border-y border-zinc-700 py-1.5 font-semibold">
+          <span>Total DPS</span>
+          <span class="font-mono">${abbreviateNumber(totalDps, 2)}</span>
+        </div>
+        <div class="mt-1 ${players.length > 8 ? "columns-2 gap-5" : ""}">${players.map((player) => player.html).join("")}</div>`;
+    }
+  };
 }
 
 function secondsToMinutesAndSeconds(seconds: number): string {
