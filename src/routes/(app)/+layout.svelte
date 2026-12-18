@@ -1,6 +1,11 @@
 <script lang="ts">
   import { goto } from "$app/navigation";
-  import { getSettings, loadEncounter, onClearEncounter, onLatestEncounter, onRedirectUrl, writeLog } from "#lib/api.ts";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { type UnlistenFn } from "@tauri-apps/api/event";
+  import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+  import { onDestroy, onMount } from "svelte";
+
+  import { getSettings, onClearEncounter, onLatestEncounter, onRedirectUrl, writeLog } from "#lib/api.ts";
   // import BetaWelcome from "#lib/components/BetaWelcome.svelte";
   import NinevehWelcome from "#lib/components/NinevehWelcome.svelte";
   import Toaster from "#lib/components/Toaster.svelte";
@@ -10,10 +15,6 @@
   import { checkForUpdate } from "#lib/utils.ts";
   import { registerShortcuts } from "#lib/utils/shortcuts.ts";
   import { uploadLog } from "#lib/utils/sync.ts";
-  import { getVersion } from "@tauri-apps/api/app";
-  import { type UnlistenFn } from "@tauri-apps/api/event";
-  import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-  import { onDestroy, onMount } from "svelte";
 
   let { children }: { children?: import("svelte").Snippet } = $props();
 
@@ -47,9 +48,7 @@
           return;
         }
 
-        let id = event.payload.toString();
-        const encounter = await loadEncounter(id);
-        await uploadLog(id, encounter, false);
+        await uploadLog(event.payload, false);
       });
       events.add(clearEncounterEvent);
 

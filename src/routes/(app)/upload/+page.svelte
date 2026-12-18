@@ -1,12 +1,13 @@
 <script lang="ts">
-  import { getSyncCandidates, loadEncounter } from "#lib/api.ts";
+  import { createRadioGroup } from "@melt-ui/svelte";
+
+  import { checkAccessToken, getSyncCandidates, writeLog } from "#lib/api.ts";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { addToast } from "#lib/components/Toaster.svelte";
   import { settings, syncProgress } from "#lib/stores.svelte.ts";
   import { LOA_BIBLE_URL } from "#lib/utils.ts";
-  import { checkAccessToken, uploadLog } from "#lib/utils/sync.ts";
+  import { uploadLog } from "#lib/utils/sync.ts";
   import { uploadSuccess, uploadTokenError } from "#lib/utils/toasts.ts";
-  import { createRadioGroup } from "@melt-ui/svelte";
 
   import Header from "../Header.svelte";
 
@@ -27,12 +28,16 @@
   };
 
   $effect.pre(() => {
+    const accessToken = settings.sync.accessToken;
     (async () => {
-      settings.sync.validToken = await checkAccessToken(settings.sync.accessToken);
+      const validToken = await checkAccessToken(accessToken).catch(() => false);
+      if (settings.sync.accessToken === accessToken) {
+        settings.sync.validToken = validToken;
+      }
     })();
   });
 
-  function syncPastLogs(force = false) {
+  async function syncPastLogs(force = false) {
     if (!settings.sync.validToken) {
       addToast(uploadTokenError);
       return;
@@ -46,14 +51,12 @@
     syncProgress.stop = false;
     syncProgress.uploaded = 0;
 
-    (async () => {
+    try {
       const ids = await getSyncCandidates(force);
       syncProgress.total = ids.length;
 
       for (let i = 0; i < ids.length; i++) {
-        let id = ids[i];
-        const encounter = await loadEncounter(id.toString());
-        let upstream = await uploadLog(id, encounter, true, true, force && i === 0);
+        const upstream = await uploadLog(ids[i], true, true, force && i === 0);
         if (upstream) {
           syncProgress.uploaded++;
           addToast(uploadSuccess);
@@ -63,20 +66,22 @@
           break;
         }
       }
-      syncProgress.syncing = false;
-
       if (syncProgress.uploaded > 0) {
         syncProgress.message = "Uploaded " + syncProgress.uploaded + " logs.";
       } else {
         syncProgress.message = "No new logs were uploaded.";
       }
-
+    } catch (error) {
+      void writeLog(`couldn't process bulk upload: ${error}`).catch(() => {});
+      syncProgress.message = "Could not process past logs.";
+    } finally {
+      syncProgress.syncing = false;
       if (syncProgress.stop) {
         syncProgress.uploaded = 0;
         syncProgress.total = 0;
         syncProgress.stop = false;
       }
-    })();
+    }
   }
 </script>
 

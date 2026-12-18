@@ -178,13 +178,16 @@ export interface PersonalBestCriteria {
 export const getPersonalBest = (criteria: PersonalBestCriteria): Promise<PersonalBest | null> =>
   invoke("get_personal_best", { criteria });
 
-export interface SyncArgs {
-  encounter: number;
-  upstream: string;
-  failed: boolean;
-}
+type UploadLogResult =
+  | { status: "uploaded"; id: string }
+  | { status: "skipped" | "rejected"; message: string }
+  | { status: "unauthorized" | "failed" };
 
-export const sync = (args: SyncArgs): Promise<void> => invoke("sync", { ...args });
+export const uploadLog = (id: number, accessToken: string, refreshSupportedBosses: boolean): Promise<UploadLogResult> =>
+  invoke("upload_log", { id, accessToken, refreshSupportedBosses });
+
+export const checkAccessToken = (accessToken: string): Promise<boolean> =>
+  invoke("check_access_token", { accessToken });
 
 export type DeleteEncountersArgs =
   | {

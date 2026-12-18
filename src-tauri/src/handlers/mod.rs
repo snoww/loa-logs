@@ -8,7 +8,7 @@ use window_vibrancy::{apply_blur, clear_blur};
 
 use crate::app::autostart::{AutoLaunch, AutoLaunchManager};
 use crate::constants::*;
-use crate::database::models::{GetEncounterPreviewArgs, InsertSyncLogsArgs};
+use crate::database::models::GetEncounterPreviewArgs;
 use crate::database::{Database, Repository};
 use crate::models::*;
 use crate::settings::{Settings, SettingsManager};
@@ -17,6 +17,7 @@ use crate::ui::{AppHandleExtensions, ensure_meter_window, layer_shell};
 
 mod error;
 mod models;
+mod upload;
 
 pub fn generate_handlers() -> Box<dyn Fn(Invoke) -> bool + Send + Sync> {
     Box::new(generate_handler![
@@ -57,7 +58,8 @@ pub fn generate_handlers() -> Box<dyn Fn(Invoke) -> bool + Send + Sync> {
         check_nineveh_running,
         stop_nineveh,
         get_sync_candidates,
-        sync,
+        upload::upload_log,
+        upload::check_access_token,
         remove_driver,
         unload_driver,
         check_beta_update,
@@ -368,26 +370,6 @@ pub fn delete_encounters_before(
         .delete_encounters_before(before, keep_favorites)
         .context("could not delete encounters")?;
     let _ = app_handle.emit("encounters-deleted", ());
-
-    Ok(())
-}
-
-#[command]
-pub fn sync(
-    repository: State<Repository>,
-    encounter: i32,
-    upstream: String,
-    failed: bool,
-) -> Result<()> {
-    let args = InsertSyncLogsArgs {
-        encounter,
-        upstream,
-        failed,
-    };
-
-    repository
-        .insert_sync_logs(args)
-        .context("could not insert sync logs")?;
 
     Ok(())
 }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { addToast } from "#lib/components/Toaster.svelte";
   import { IconCamera, IconCloudUpload, IconCloudYes, IconRefresh } from "#lib/icons.ts";
@@ -11,7 +12,6 @@
 
   let { encounter = $bindable(), screenshotDiv }: { encounter: Encounter; screenshotDiv?: HTMLElement } = $props();
   let uploading = $state(false);
-  const id = page.params.id || "";
 
   let sync = $derived(encounter.sync);
 
@@ -28,14 +28,16 @@
       addToast(uploadTokenError);
       return;
     }
+    const id = page.params.id;
     uploading = true;
     try {
-      sync = await uploadLog(id, encounter, true, false, refreshSupportedBosses);
-      if (sync) {
+      const upstream = await uploadLog(Number(id), true, false, refreshSupportedBosses);
+      if (page.params.id === id) {
+        sync = upstream;
+      }
+      if (upstream) {
         addToast(uploadSuccess);
       }
-    } catch (error) {
-      console.error("Upload failed:", error);
     } finally {
       uploading = false;
     }
