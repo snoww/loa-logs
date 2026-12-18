@@ -21,6 +21,7 @@ export class EncounterState {
   encounter: Encounter | undefined = $state();
   personalBest: PersonalBest | null = $state(null);
   curSettings = $derived(this.live ? settings.app.meter : settings.app.logs);
+  compactMeter = $derived(this.live && settings.app.meter.layout === "compact");
   playerSort: PlayerSort = $state("dps");
   end = $derived(this.encounter?.lastCombatPacket ?? 0);
 

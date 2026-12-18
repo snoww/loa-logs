@@ -324,7 +324,7 @@ export function formatEncounterEntityName(entity: Entity): string {
     : entity.name;
 }
 
-export function formatPlayerName(player: Entity): string {
+export function formatPlayerName(player: Entity, showGearScore = settings.app.general.showGearScore): string {
   let playerName = player.name;
   const validName = isNameValid(playerName);
   if (!validName || !settings.app.general.showNames) {
@@ -337,7 +337,7 @@ export function formatPlayerName(player: Entity): string {
   if (settings.app.general.hideNames) {
     playerName = "";
   }
-  if (settings.app.general.showGearScore && player.gearScore > 0) {
+  if (showGearScore && player.gearScore > 0) {
     playerName = normalizeIlvl(player.gearScore) + " " + playerName;
   }
   if (player.isDead) {

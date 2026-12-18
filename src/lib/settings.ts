@@ -1,3 +1,5 @@
+import { maxCompactColumns, minCompactColumns, compactColumns, type CompactColumn } from "./compactColumns";
+
 export type FontScale = "0" | "1" | "2" | "3";
 
 export interface DisplayFlags {
@@ -109,6 +111,8 @@ export interface CommonSettings extends DisplayFlags {
 }
 
 export interface MeterSettings extends CommonSettings {
+  layout: "classic" | "compact";
+  compactColumns: CompactColumn[];
   bossInfo: boolean;
   bossHpBar: boolean;
   splitBossHpBar: boolean;
@@ -209,6 +213,8 @@ export const defaultSettings: AppSettings = {
     disableClickthrough: ""
   },
   meter: {
+    layout: "classic",
+    compactColumns: ["ndps", "crit", "fa", "ba"],
     bossInfo: true,
     bossHpBar: true,
     splitBossHpBar: false,
@@ -355,15 +361,31 @@ export const defaultSettings: AppSettings = {
   }
 };
 
+function validCompactColumns(value: unknown[]): value is CompactColumn[] {
+  if (value.length < minCompactColumns || value.length > maxCompactColumns || new Set(value).size !== value.length)
+    return false;
+  const options = compactColumns(true);
+  return value.every((key) => typeof key === "string" && Object.hasOwn(options, key));
+}
+
 /**
  * Merge saved settings into a target defaults object in place.
  */
 export const mergeSettings = (target: any, storageSettings: any) => {
   if (!storageSettings || typeof storageSettings !== "object") return;
-  for (const key of Object.keys(storageSettings)) {
+  for (const storedKey of Object.keys(storageSettings)) {
+    const key = storedKey === "roleColumns" && !("compactColumns" in storageSettings) ? "compactColumns" : storedKey;
     if (key in target) {
-      const value = storageSettings[key];
+      const value = storageSettings[storedKey];
       if (value === undefined) continue;
+      if (key === "layout" && "compactColumns" in target) {
+        target[key] = value === "compact" || value === "roles" ? "compact" : "classic";
+        continue;
+      }
+      if (Array.isArray(target[key])) {
+        if (Array.isArray(value) && (key !== "compactColumns" || validCompactColumns(value))) target[key] = [...value];
+        continue;
+      }
       if (typeof value === "object" && value !== null && typeof target[key] === "object" && target[key] !== null) {
         mergeSettings(target[key], value);
       } else if (value !== null) {

@@ -1,9 +1,10 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
+
   import { BuffState } from "#lib/buffs.svelte.js";
   import type { EncounterState } from "#lib/encounter.svelte.js";
   import { settings } from "#lib/stores.svelte.js";
   import { EntityType, MeterTab, type Entity } from "#lib/types.ts";
-  import { flip } from "svelte/animate";
 
   import Back from "./Back.svelte";
   import BuffHeader from "./BuffHeader.svelte";
@@ -22,6 +23,7 @@
   let { tab, enc, focusedPlayer = $bindable(), inspectPlayer, handleRightClick }: Props = $props();
 
   let buffs = $derived(new BuffState(enc, tab));
+  const compact = $derived(enc.compactMeter);
 
   $effect(() => {
     if (focusedPlayer && focusedPlayer.entityType === EntityType.ESTHER) {
@@ -32,11 +34,34 @@
   });
 </script>
 
+{#snippet label(party?: string)}
+  {#if compact}
+    <th class="w-[10.8em] pl-[.55em] text-left font-medium">
+      {#if focusedPlayer}
+        <Back {handleRightClick} />
+      {:else}
+        {party ?? "Player"}
+      {/if}
+    </th>
+  {:else}
+    <th class="w-7 px-2 font-normal {party ? 'tracking-tight whitespace-nowrap' : ''}">
+      {#if focusedPlayer}
+        <Back {handleRightClick} />
+      {:else if party}
+        {party}
+      {/if}
+    </th>
+    <th class="w-20 px-2 text-left font-normal"></th>
+    <th class="w-full"></th>
+  {/if}
+{/snippet}
+
 {#if enc.curSettings.splitPartyBuffs && enc.parties.length > 1 && buffs.partyGroupedSynergies.size > 1 && enc.parties.length === buffs.partyGroupedSynergies.size && tab === MeterTab.PARTY_BUFFS && !focusedPlayer}
-  <div class="flex flex-col {enc.live ? '' : 'gap-2'}">
+  <div class="flex flex-col {enc.live ? '' : 'gap-2'}" class:min-w-min={compact}>
     {#each buffs.partyGroupedSynergies as [partyId, synergies], i (partyId)}
       {#if enc.parties[i] && enc.parties[i].length > 0}
         <table
+          class:compact-table={compact}
           class="isolate w-full table-fixed {enc.live &&
           settings.app.meter.pinSelfParty &&
           buffs.enc.parties[i].some((player) => player.name === enc.localPlayer)
@@ -45,12 +70,10 @@
         >
           <thead class="z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
             <tr class="bg-neutral-900">
-              <th class="w-7 px-2 font-normal tracking-tight whitespace-nowrap">Party {+partyId + 1}</th>
-              <th class="w-20 px-2 text-left font-normal"></th>
-              <th class="w-full"></th>
+              {@render label(`Party ${+partyId + 1}`)}
               {#each [...synergies] as synergy (synergy)}
                 {@const syns = buffs.groupedSynergies.get(synergy) || new Map()}
-                <BuffHeader buffs={syns} />
+                <BuffHeader buffs={syns} {compact} />
               {/each}
             </tr>
           </thead>
@@ -71,18 +94,12 @@
     {/each}
   </div>
 {:else}
-  <table class="isolate w-full table-fixed">
+  <table class="isolate w-full table-fixed" class:compact-table={compact}>
     <thead class="relative z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
       <tr class="bg-neutral-900">
-        <th class="w-7 px-2 font-normal">
-          {#if focusedPlayer}
-            <Back {handleRightClick} />
-          {/if}
-        </th>
-        <th class="w-20 px-2 text-left font-normal"></th>
-        <th class="w-full"></th>
+        {@render label()}
         {#each buffs.groupedSynergies as [id, synergies] (id)}
-          <BuffHeader buffs={synergies} />
+          <BuffHeader buffs={synergies} {compact} />
         {:else}
           <th class="w-20 font-normal">No Buffs</th>
         {/each}

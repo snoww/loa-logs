@@ -1,8 +1,9 @@
 <script lang="ts">
   import { createTooltip, melt } from "@melt-ui/svelte";
-  import { onDestroy, onMount, type Snippet } from "svelte";
+  import { getContext, onDestroy, onMount, type Snippet } from "svelte";
   import { fade } from "svelte/transition";
 
+  const isCompact = getContext<() => boolean>("compact-live-meter");
   const {
     tooltip,
     tooltipProps,
@@ -21,6 +22,7 @@
 
   const {
     elements: { trigger, content, arrow },
+    options: { disableHoverableContent },
     states: { open }
   } = createTooltip({
     group: true,
@@ -28,9 +30,32 @@
     closeDelay: 0,
     forceVisible: true,
     positioning: {
-      placement: placement
+      placement,
+      get flip() {
+        return isCompact?.() ? { fallbackAxisSideDirection: "end" as const } : true;
+      },
+      get overlap() {
+        return isCompact?.() ?? false;
+      },
+      get gutter() {
+        return isCompact?.() && placement === "right" ? 0 : 5;
+      }
     }
   });
+
+  // Let the cursor cross a compact tooltip to the next stat, unless the tip needs scrolling.
+  function meterInteraction(node: HTMLElement) {
+    if (!isCompact?.()) return;
+    const observer = new ResizeObserver(() => {
+      const scrollable = node.scrollHeight > node.clientHeight || node.scrollWidth > node.clientWidth;
+      disableHoverableContent.set(!scrollable);
+    });
+    observer.observe(node);
+    return () => {
+      observer.disconnect();
+      disableHoverableContent.set(false);
+    };
+  }
 
   // custom event handler to close the tooltip when the cursor leaves the meter window
   const handlePointerOut = (event: PointerEvent) => {
@@ -50,13 +75,26 @@
 {/if}
 
 {#if $open}
+  {@const compact = isCompact?.()}
   <div
     use:melt={$content}
     transition:fade={{ duration: 100 }}
-    class="z-50 rounded-md border border-neutral-700 bg-neutral-800 p-0 shadow-xl"
+    class:compact-meter-tooltip={compact}
+    class:pointer-events-none={$disableHoverableContent}
+    class="border p-0 {compact
+      ? 'z-70 max-w-[min(24rem,100vw_-_16px)] rounded-[2px] border-meter-tooltip-border bg-meter-tooltip tabular-nums shadow-[0_3px_12px_#0008]'
+      : 'z-50 rounded-md border-neutral-700 bg-neutral-800 shadow-xl'}"
   >
-    <div use:melt={$arrow} class="rounded-tl border-t border-l border-neutral-700"></div>
-    <p class="px-2 py-1 text-sm text-neutral-100">
+    <div
+      use:melt={$arrow}
+      class="border-t border-l {compact ? 'rounded-[1px] border-inherit' : 'rounded-tl border-neutral-700'}"
+    ></div>
+    <div
+      {@attach meterInteraction}
+      class="body {compact
+        ? 'max-h-[calc(100vh-20px)] overflow-auto px-[8px] py-[5px] text-[clamp(11px,.75rem,14px)] leading-[1.4] text-meter-text'
+        : 'px-2 py-1 text-sm text-neutral-100'}"
+    >
       {#if typeof tooltip === "string"}
         {tooltip}
       {:else if tooltip && tooltipProps}
@@ -66,6 +104,14 @@
         <!-- regular tooltip without any props -->
         {@render tooltip(undefined)}
       {/if}
-    </p>
+    </div>
   </div>
 {/if}
+
+<style>
+  .compact-meter-tooltip .body > :global(.text-sm),
+  .compact-meter-tooltip .body > :global(.text-xs) {
+    font-size: inherit;
+    line-height: inherit;
+  }
+</style>

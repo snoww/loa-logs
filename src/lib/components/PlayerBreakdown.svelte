@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { flip } from "svelte/animate";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import type { EncounterState } from "#lib/encounter.svelte.js";
   import { EntityState } from "#lib/entity.svelte.js";
@@ -13,11 +16,10 @@
     LOA_BIBLE_URL,
     rgbLinearShadeAdjust
   } from "#lib/utils.ts";
-  import { openUrl } from "@tauri-apps/plugin-opener";
-  import { flip } from "svelte/animate";
 
   import { multiCritColumns } from "./CritColumns.svelte";
   import { skillInterruptsTooltip, unbuffedDamageTooltip, unbuffedDpsTooltip } from "./DamageMeterColumns.svelte";
+  import { getMeterRowFill } from "./MeterRowLabel.svelte";
   import PlayerBreakdownHeader from "./PlayerBreakdownHeader.svelte";
   import PlayerBreakdownRow from "./PlayerBreakdownRow.svelte";
   import { badTooltip, fadTooltip } from "./Snippets.svelte";
@@ -31,10 +33,12 @@
   }
 
   let { entity, enc, handleRightClick }: Props = $props();
+  const compact = $derived(enc.compactMeter);
+  const profileLabel = "View Character Profile";
+  const snapshotLabel = "View Loadout Snapshot";
   let entityState = new EntityState(entity, enc);
-  let showNDamage = $derived(
-    !isSupportSpec(entity.spec) && enc.curSettings.breakdown.ndps && enc.anyRdpsContributions
-  );
+  const dpsTooltip = $derived((enc.live && enc.duration <= 0 ? 0 : entityState.dps).toLocaleString());
+  let showNDamage = $derived(!isSupportSpec(entity.spec) && enc.curSettings.breakdown.ndps && enc.anyRdpsContributions);
   $effect(() => {
     entityState.entity = entity;
     entityState.encounter = enc;
@@ -43,43 +47,55 @@
 
 <thead class="z-30 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
   <tr class="bg-neutral-950/80">
-    <PlayerBreakdownHeader {entityState} {handleRightClick} />
+    <PlayerBreakdownHeader {entityState} {handleRightClick} {compact} />
   </tr>
 </thead>
 
 <tbody class="relative z-10">
   {#if entity.entityType !== EntityType.ESTHER}
-    <tr class="h-7 px-2 py-1 text-xxs {settings.app.general.underlineHovered ? 'hover:underline' : ''}">
-      <td class="pl-1">
-        <ClassTooltip {entity} />
-      </td>
-      <td colspan="2">
-        <div class="flex gap-1">
+    <tr
+      class="h-7 px-2 py-1 text-xxs {settings.app.general.underlineHovered ? 'hover:underline' : ''}"
+      class:font-semibold={compact}
+    >
+      {#if !compact}
+        <td class="pl-1">
+          <ClassTooltip {entity} />
+        </td>
+      {/if}
+      <td colspan={compact ? 1 : 2} class:text-meter-accent={compact && entity.name === enc.localPlayer}>
+        <div class="flex gap-1 {compact ? 'items-center px-[.45em] [&_img]:size-[1.25em] [&_img]:max-w-none' : ''}">
+          {#if compact}<ClassTooltip {entity} />{/if}
           <div class="truncate">
             <ArkPassiveTooltip state={entityState} />
           </div>
           {#if isNameValid(entityState.entity.name) && entityState.entity.entityType === EntityType.PLAYER}
             <button
               class="shrink-0"
-              title="View Character Profile"
+              aria-label={profileLabel}
+              title={compact ? undefined : profileLabel}
               onclick={(e) => {
                 e.stopPropagation();
                 openUrl(LOA_BIBLE_URL + "/character/" + enc.region + "/" + entityState.entity.name);
               }}
             >
-              <IconExternalLink class="size-3" />
+              <QuickTooltip tooltip={compact ? profileLabel : null}>
+                <IconExternalLink class="size-3" />
+              </QuickTooltip>
             </button>
           {/if}
           {#if entityState.entity.loadoutHash}
             <button
               class="shrink-0 tracking-tighter hover:underline"
-              title="View Loadout Snapshot"
+              aria-label={snapshotLabel}
+              title={compact ? undefined : snapshotLabel}
               onclick={(e) => {
                 e.stopPropagation();
                 openUrl(LOA_BIBLE_URL + `/character/snapshot/${entityState.entity.loadoutHash}`);
               }}
             >
-              <IconFileClock class="size-3" />
+              <QuickTooltip tooltip={compact ? snapshotLabel : null}>
+                <IconFileClock class="size-3" />
+              </QuickTooltip>
             </button>
           {/if}
         </div>
@@ -122,7 +138,7 @@
         {/if}
         {#if enc.curSettings.breakdown.dps}
           <td class="px-1 text-center">
-            <QuickTooltip tooltip={entity.damageStats.dps.toLocaleString()}>
+            <QuickTooltip tooltip={dpsTooltip}>
               {entityState.dpsString[0]}<span class="text-xxs text-gray-300">{entityState.dpsString[1]}</span>
             </QuickTooltip>
           </td>
@@ -203,7 +219,7 @@
         {/if}
         {#if enc.curSettings.breakdown.dps}
           <td class="px-1 text-center">
-            <QuickTooltip tooltip={entity.damageStats.dps.toLocaleString()}>
+            <QuickTooltip tooltip={dpsTooltip}>
               {entityState.dpsString[0]}<span class="text-xxs text-gray-300">{entityState.dpsString[1]}</span>
             </QuickTooltip>
           </td>
@@ -369,10 +385,13 @@
         </td>
       {/if}
       <td
-        class="absolute left-0 -z-10 h-7 px-2 py-1"
-        style="background-color: {settings.app.general.splitLines
-          ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
-          : `rgb(from ${entityState.color} r g b / 0.6)`}; width: 100%"
+        class="absolute left-0 -z-10 h-7 w-full px-2 py-1"
+        style={getMeterRowFill(entityState, 100) ??
+          `background-color: ${
+            settings.app.general.splitLines
+              ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
+              : `rgb(from ${entityState.color} r g b / 0.6)`
+          }`}
       ></td>
     </tr>
   {/if}
@@ -381,7 +400,7 @@
       animate:flip={{ duration: 200 }}
       class="h-7 px-2 py-1 text-xxs {settings.app.general.underlineHovered ? 'hover:underline' : ''}"
     >
-      <PlayerBreakdownRow {skill} {entityState} width={entityState.skillDamagePercentages[i]!} index={i} />
+      <PlayerBreakdownRow {skill} {entityState} {compact} width={entityState.skillDamagePercentages[i]!} index={i} />
     </tr>
   {/each}
 </tbody>

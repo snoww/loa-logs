@@ -10,6 +10,7 @@
     stopNineveh
   } from "#lib/api.ts";
   import { addToast } from "#lib/components/Toaster.svelte";
+  import { maxCompactColumns, minCompactColumns, compactColumns, type CompactColumn } from "#lib/compactColumns.ts";
   import { settings } from "#lib/stores.svelte.ts";
   import { networkSettingsChanged } from "#lib/utils/toasts.ts";
   import { createDialog, createRadioGroup, createSlider, melt } from "@melt-ui/svelte";
@@ -25,6 +26,31 @@
   let currentTab = $state("General");
   const isLinux = typeof navigator !== "undefined" && navigator.platform.startsWith("Linux");
   let meterMode = settings.app.general.mini;
+
+  const meterLayouts = [
+    ["classic", "Classic"],
+    ["compact", "New"]
+  ] as const;
+
+  const compactOptions = $derived(compactColumns(settings.app.meter.positionalDmgPercent));
+  const columns = $derived(settings.app.meter.compactColumns);
+
+  function setCompactColumn(index: number, column: CompactColumn | "") {
+    if (!column) {
+      columns.splice(index, 1);
+      return;
+    }
+    if (index === columns.length) {
+      const order = Object.keys(compactOptions);
+      const position = order.indexOf(column);
+      const next = columns.findIndex((key) => order.indexOf(key) > position);
+      columns.splice(next === -1 ? index : next, 0, column);
+      return;
+    }
+    const previous = columns.indexOf(column);
+    if (previous !== -1) columns[previous] = columns[index];
+    columns[index] = column;
+  }
 
   let minDuration = writable([settings.app.logs.minEncounterDuration]);
   const {
@@ -702,6 +728,50 @@
         )}
         {@render settingOption("logs", "hpm", "Skill Hits/min", "Show the hits per minute of the skill", true)}
       {:else if currentTab === "Meter"}
+        <fieldset class="space-y-1.5 border-b border-neutral-700 pb-3">
+          <legend class="text-sm font-medium">
+            Live meter layout
+            {#if settings.app.general.mini}
+              <span class="ml-2 text-xs font-normal text-neutral-300">Turn off Mini Mode to use this layout.</span>
+            {/if}
+          </legend>
+          <div class="flex items-center gap-5">
+            {#each meterLayouts as [value, label] (value)}
+              <label class="flex items-center gap-2">
+                <input
+                  type="radio"
+                  bind:group={settings.app.meter.layout}
+                  {value}
+                  class="form-radio size-4 border-neutral-500 bg-neutral-700 checked:text-accent-600/80 focus:ring-accent-500 focus:ring-offset-neutral-900"
+                />
+                {label}
+              </label>
+            {/each}
+          </div>
+          {#if settings.app.meter.layout === "compact"}
+            <div class="flex flex-wrap items-center gap-1 pt-1 text-xs">
+              <span>DPS</span>
+              {#each { length: maxCompactColumns } as _, index (index)}
+                <select
+                  aria-label={`Damage dealer stat ${index + 1} after DPS`}
+                  value={columns[index] ?? ""}
+                  disabled={index > columns.length}
+                  onchange={(event) => setCompactColumn(index, event.currentTarget.value as CompactColumn | "")}
+                  class="w-20 rounded-sm border-neutral-600 bg-neutral-700 py-1 pr-6 pl-1 text-xs focus:ring-accent-500 disabled:opacity-50"
+                >
+                  {#if !columns[index] || columns.length > minCompactColumns}
+                    <option value="">Off</option>
+                  {/if}
+                  {#each Object.entries(compactOptions) as [value, option] (value)}
+                    <option {value} disabled={!columns[index] && columns.includes(value as CompactColumn)}>
+                      {option.label}
+                    </option>
+                  {/each}
+                </select>
+              {/each}
+            </div>
+          {/if}
+        </fieldset>
         {@render settingOption("meter", "bossInfo", "Boss HP Info", "Show boss info in live meter")}
         {@render settingOption(
           "meter",
@@ -751,6 +821,14 @@
           "Pin Player Party",
           "Pin the local player's party to the top of the meter in the when party buffs are split."
         )}
+        {@render settingOption(
+          "meter",
+          "positionalDmgPercent",
+          "Positional Damage %",
+          "Use damage instead of hit counts for front and back attacks in both layouts and skill breakdowns."
+        )}
+        <div class="mt-4 h-px w-full bg-neutral-600"></div>
+        <div class="py-2 text-sm">Classic roster columns</div>
         {@render settingOption("meter", "deathTime", "Death Time", "Show how long a party member has died")}
         {@render settingOption(
           "meter",
@@ -809,12 +887,6 @@
         {@render multiCritOptions("meter")}
         {@render settingOption("meter", "frontAtk", "Front Attack", "Show the front attack percentage")}
         {@render settingOption("meter", "backAtk", "Back Attack", "Show the back attack percentage")}
-        {@render settingOption(
-          "meter",
-          "positionalDmgPercent",
-          "Positional Damage %",
-          "Show front/back attack percentage as % of total damage instead of % of hits"
-        )}
         {@render settingOption(
           "meter",
           "percentBuffBySup",

@@ -28,6 +28,20 @@
   --color-accent-800: var(--accent-800);
   --color-accent-900: var(--accent-900);
 
+  --color-meter-surface: var(--surface);
+  --color-meter-panel: var(--panel);
+  --color-meter-text: var(--text);
+  --color-meter-accent: var(--gold);
+  --color-meter-muted: var(--muted);
+  --color-meter-faint: var(--faint);
+  --color-meter-row: var(--row-text);
+  --color-meter-hover: var(--row-hover);
+  --color-meter-dead: var(--dead);
+  --color-meter-support: var(--support);
+  --color-meter-divider: var(--row-divider);
+  --color-meter-tooltip: var(--tooltip-background);
+  --color-meter-tooltip-border: var(--tooltip-border);
+
   --animate-spin-once: spin 1s linear;
 
   @keyframes spin {

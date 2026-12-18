@@ -1,0 +1,34 @@
+/* Melt mounts tooltip content outside the live meter. */
+.live-meter > .compact,
+.compact-meter-tooltip {
+  --surface: #10141b;
+  --panel: rgb(from var(--surface) r g b / 96%);
+  --tooltip-background: #141922;
+  --tooltip-border: #414b5b;
+
+  --text: #f6f5f1;
+  --gold: #e4c18a;
+  --neutral: #a4afbe;
+  --muted: var(--neutral);
+  --faint: #8290a2;
+  --support: #9dd9cd;
+  --dead: #efaaa5;
+
+  --row-text: #d1dae4;
+  --row-divider: #ffffff0c;
+  --row-hover: #ffffff14;
+  --bar-opacity: 0.26;
+}
+
+.live-meter > .compact.transparent {
+  --muted: #c2ccda;
+  --bar-opacity: 0.45;
+  background: rgb(from var(--surface) r g b / 68%);
+  text-shadow:
+    0 1px 2px #000,
+    0 0 2px #000a;
+}
+
+.live-meter > .compact.transparent button.row {
+  text-shadow: inherit;
+}

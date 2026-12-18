@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { createDropdownMenu, melt } from "@melt-ui/svelte";
+  import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
+  import { MediaQuery } from "svelte/reactivity";
+  import { fly } from "svelte/transition";
+
   import { openMostRecentEncounter, openUrl, resetRequest, saveRequest, toggleMeterPause } from "#lib/api.ts";
   import LiveShareButton from "#lib/components/LiveShareButton.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
@@ -18,12 +23,11 @@
   import { misc, screenshot, settings } from "#lib/stores.svelte.js";
   import { EntityType } from "#lib/types.ts";
   import { abbreviateNumber, takeScreenshot, timestampToMinutesAndSeconds } from "#lib/utils.ts";
-  import { createDropdownMenu, melt } from "@melt-ui/svelte";
-  import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-  import { MediaQuery } from "svelte/reactivity";
-  import { fly } from "svelte/transition";
 
-  let { enc, screenshotDiv }: { enc: EncounterState; screenshotDiv?: HTMLElement } = $props();
+  import LiveBossInfo from "./LiveBossInfo.svelte";
+
+  let { enc, screenshotDiv, compact }: { enc: EncounterState; screenshotDiv?: HTMLElement; compact: boolean } =
+    $props();
 
   const appWindow = getCurrentWebviewWindow();
 
@@ -47,6 +51,12 @@
   const showThree = new MediaQuery("min-width: 480px");
   const showFour = new MediaQuery("min-width: 490px");
   const minHeight = new MediaQuery("min-height: 200px");
+
+  const showRecent = $derived(!compact && minWidth.current);
+  const showScreenshot = $derived(!compact && showTwo.current);
+  const showReset = $derived(!compact && showThree.current);
+  const showPause = $derived(!compact && showFour.current);
+  const compactButton = $derived(compact ? "grid h-[min(1.5rem,22px)] w-[20px] place-items-center" : "");
 </script>
 
 {#snippet dataInfo(name: string, tooltip: string, data: string, dataTooltip: string)}
@@ -62,62 +72,105 @@
   </div>
 {/snippet}
 
-<div class="flex h-7 items-center bg-neutral-900/80 px-1 pr-2">
+<div
+  class="flex items-center px-1 pr-2 {compact
+    ? 'relative h-6 bg-meter-surface/90 text-[min(.8rem,14px)] text-meter-text'
+    : 'h-7 bg-neutral-900/80'}"
+>
   <div data-tauri-drag-region class="flex w-full items-center justify-between">
-    <!-- encounter info -->
-    <!-- time, dmg, dps, ttk -->
-    <div data-tauri-drag-region class="flex cursor-default items-center gap-1">
-      {#if settings.app.general.bossOnlyDamage}
-        <QuickTooltip tooltip="Boss Only Damage">
-          <img src="/images/icons/boss.png" alt="Boss Only Damage" class="size-5 shrink-0" data-tauri-drag-region />
-        </QuickTooltip>
-      {/if}
-      <div data-tauri-drag-region class="w-10">
-        {durationPretty}
-      </div>
-      <div class="flex items-center gap-2">
-        {@render dataInfo(
-          "T. DMG",
-          "Total Damage Dealt",
-          abbreviateNumber(enc.totalDamageDealt),
-          enc.totalDamageDealt.toLocaleString()
-        )}
-        {@render dataInfo("T. DPS", "Total DPS", abbreviateNumber(enc.dps), Math.round(enc.dps).toLocaleString())}
-        {#if enc.timeToKill}
-          {@render dataInfo("TTK", "Time to Kill", enc.timeToKill, enc.timeToKill)}
+    {#if compact}
+      <div data-tauri-drag-region class="flex min-w-0 flex-1 cursor-default items-center gap-[6px] pl-1 font-medium">
+        <span data-tauri-drag-region class="font-semibold text-meter-accent">{durationPretty}</span>
+        {#if settings.app.general.bossOnlyDamage}
+          <QuickTooltip tooltip="Boss Only Damage" delay={150} class="shrink-0">
+            <img
+              src="/images/icons/boss.png"
+              alt="Boss Only Damage"
+              class="size-[min(1rem,16px)]"
+              data-tauri-drag-region
+            />
+          </QuickTooltip>
         {/if}
+        {#if settings.app.meter.bossInfo && enc.encounter?.currentBoss}
+          <LiveBossInfo boss={enc.encounter.currentBoss} {compact} />
+        {:else}
+          <span data-tauri-drag-region class="flex-1 truncate text-meter-muted">
+            {enc.players.length ? "" : "Waiting for combat"}
+          </span>
+        {/if}
+        {#snippet totalDps()}
+          <span class="mr-2 text-meter-muted">Total DPS</span>
+          <strong>{Math.round(enc.dps).toLocaleString()}</strong>
+        {/snippet}
+        <QuickTooltip tooltip={totalDps} delay={150} class="mr-1 shrink-0">
+          <div data-tauri-drag-region class="font-bold whitespace-nowrap">
+            {abbreviateNumber(enc.dps)}
+            <span data-tauri-drag-region class="text-[.85em] font-medium text-meter-muted">DPS</span>
+          </div>
+        </QuickTooltip>
       </div>
-    </div>
+    {:else}
+      <div data-tauri-drag-region class="flex cursor-default items-center gap-1">
+        {#if settings.app.general.bossOnlyDamage}
+          <QuickTooltip tooltip="Boss Only Damage">
+            <img src="/images/icons/boss.png" alt="Boss Only Damage" class="size-5 shrink-0" data-tauri-drag-region />
+          </QuickTooltip>
+        {/if}
+        <div data-tauri-drag-region class="w-10">
+          {durationPretty}
+        </div>
+        <div class="flex items-center gap-2">
+          {@render dataInfo(
+            "T. DMG",
+            "Total Damage Dealt",
+            abbreviateNumber(enc.totalDamageDealt),
+            enc.totalDamageDealt.toLocaleString()
+          )}
+          {@render dataInfo("T. DPS", "Total DPS", abbreviateNumber(enc.dps), Math.round(enc.dps).toLocaleString())}
+          {#if enc.timeToKill}
+            {@render dataInfo("TTK", "Time to Kill", enc.timeToKill, enc.timeToKill)}
+          {/if}
+        </div>
+      </div>
+    {/if}
 
     {#if !screenshot.state}
       <!-- menu icons depending on how big window is -->
-      <div class="flex items-center gap-0.5 text-neutral-300">
-        {#if minWidth.current}
+      <div class={["flex items-center gap-0.5 text-neutral-300", compact && "shrink-0 [&_svg]:size-[min(1rem,18px)]"]}>
+        {#if showRecent}
           <button class="group" onclick={() => openMostRecentEncounter()}>
             <QuickTooltip tooltip="Open Recent Log">
               <IconUndo class="size-5 group-hover:text-accent-500/80" />
             </QuickTooltip>
           </button>
         {/if}
-        {#if showTwo.current}
+        {#if showScreenshot}
           <button class="group" onclick={() => takeScreenshot(screenshotDiv)}>
             <QuickTooltip tooltip="Take Screenshot">
               <IconCamera class="size-5 group-hover:text-accent-500/80" />
             </QuickTooltip>
           </button>
         {/if}
-        {#if showThree.current}
+        {#if showReset}
           <button class="group" onclick={() => resetRequest()}>
             <QuickTooltip tooltip="Reset Session">
               <IconRefresh class="size-4.5 group-hover:text-accent-500/80" />
             </QuickTooltip>
           </button>
         {/if}
-        {#if showFour.current}
-          <button class="group" onclick={() => toggleMeterPause()}>
+        {#if showPause || (compact && misc.paused)}
+          <button
+            class="group {compactButton}"
+            aria-label={misc.paused ? "Resume Session" : "Pause Session"}
+            onclick={() => toggleMeterPause()}
+          >
             <QuickTooltip tooltip={misc.paused ? "Resume Session" : "Pause Session"}>
               {#if misc.paused}
-                <IconPlay class="size-5 animate-pulse text-accent-500/80 group-hover:text-accent-500/80" />
+                <IconPlay
+                  class="size-5 animate-pulse {compact
+                    ? 'text-meter-accent'
+                    : 'text-accent-500/80'} group-hover:text-accent-500/80"
+                />
               {:else}
                 <IconPause class="size-5 opacity-80 group-hover:text-accent-500/80" />
               {/if}
@@ -129,7 +182,7 @@
         {/if}
 
         <!-- dropdown menu trigger -->
-        <button use:melt={$trigger} class="">
+        <button use:melt={$trigger} class={compactButton} aria-label="Meter menu">
           <IconChevronDown
             class="size-5 transform transition-all duration-300 hover:text-accent-500/80 {$open
               ? '-rotate-180 text-accent-500/80'
@@ -138,7 +191,7 @@
         </button>
 
         <!-- minimize window -->
-        <button class="group" onclick={() => appWindow.hide()}>
+        <button class="group {compactButton}" onclick={() => appWindow.hide()}>
           <QuickTooltip tooltip="Minimize">
             <IconMinus class="size-5 group-hover:text-accent-500/80" />
           </QuickTooltip>
@@ -152,12 +205,15 @@
 {#if $open}
   <div
     use:melt={$menu}
-    class="noscroll flex flex-col gap-0.5 rounded-md bg-neutral-800/80 p-1 px-2 text-sm shadow-lg drop-shadow-lg backdrop-blur-xl {!minHeight.current
-      ? 'max-h-20 overflow-y-scroll'
-      : ''} {settings.app.general.accentColor} text-neutral-300"
+    class:z-60={compact}
+    class="noscroll flex flex-col gap-0.5 rounded-md bg-neutral-800/80 p-1 px-2 text-sm shadow-lg drop-shadow-lg backdrop-blur-xl {compact
+      ? 'max-h-[calc(100vh-1.5rem-16px)] overflow-y-auto'
+      : !minHeight.current
+        ? 'max-h-20 overflow-y-scroll'
+        : ''} {settings.app.general.accentColor} text-neutral-300"
     transition:fly={{ duration: 150, y: -10 }}
   >
-    {#if !minWidth.current}
+    {#if !showRecent}
       <button
         use:melt={$item}
         class="group flex items-center justify-between gap-2"
@@ -167,7 +223,7 @@
         <IconUndo class="size-5 group-hover:text-accent-500/80" />
       </button>
     {/if}
-    {#if !showTwo.current}
+    {#if !showScreenshot}
       <button
         use:melt={$item}
         class="group flex items-center justify-between gap-2"
@@ -177,13 +233,13 @@
         <IconCamera class="size-5 group-hover:text-accent-500/80" />
       </button>
     {/if}
-    {#if !showThree.current}
+    {#if !showReset}
       <button use:melt={$item} class="group flex items-center justify-between gap-2" onclick={() => resetRequest()}>
         <p class="group-hover:text-accent-500/80">Reset</p>
         <IconRefresh class="size-5 group-hover:text-accent-500/80" />
       </button>
     {/if}
-    {#if !showFour.current}
+    {#if !showPause}
       <button use:melt={$item} class="group flex items-center justify-between gap-2" onclick={() => toggleMeterPause()}>
         <p class="group-hover:text-accent-500/80">{misc.paused ? "Resume" : "Pause"}</p>
         {#if misc.paused}

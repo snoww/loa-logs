@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { setContext } from "svelte";
+
   import BossBreakdown from "#lib/components/BossBreakdown.svelte";
   import BossTable from "#lib/components/BossTable.svelte";
   import Buffs from "#lib/components/Buffs.svelte";
@@ -12,12 +14,21 @@
   import { isNameValid } from "#lib/utils.ts";
   import { missingInfo } from "#lib/utils/toasts.ts";
 
+  import CompactRoster from "./compact/CompactRoster.svelte";
+
+  import "./compact/table.css";
+  import "./compact/theme.css";
   import LiveBossInfo from "./LiveBossInfo.svelte";
   import LiveDetails from "./LiveDetails.svelte";
   import LiveEncounterInfo from "./LiveEncounterInfo.svelte";
   import LiveFooter from "./LiveFooter.svelte";
 
   let { enc }: { enc: EncounterState } = $props();
+
+  const compact = $derived(enc.compactMeter);
+  setContext("compact-live-meter", () => compact);
+  const expand = $derived(compact && screenshot.state);
+  const separateBoss = $derived(!compact && settings.app.meter.bossInfo && enc.encounter?.currentBoss);
 
   let meterState = $state(MeterState.PARTY);
   let tab = $state(MeterTab.DAMAGE);
@@ -28,6 +39,7 @@
     }
   });
   let focusedBoss = $state("");
+  let scrollArea: HTMLDivElement;
 
   function inspectPlayer(name: string) {
     meterState = MeterState.PLAYER;
@@ -87,20 +99,29 @@
     }
   }
   function scrollToTop() {
+    if (compact) scrollArea.scrollTo(0, 0);
     window.scrollTo(0, 0);
   }
   let screenshotDiv: HTMLDivElement | undefined = $state();
 </script>
 
-<div class="h-full" bind:this={screenshotDiv}>
-  <LiveEncounterInfo {enc} {screenshotDiv} />
-  {#if enc.encounter?.currentBoss && settings.app.meter.bossInfo}
-    <LiveBossInfo boss={enc.encounter.currentBoss} />
+<div
+  class={[
+    expand ? "h-auto" : "h-full",
+    compact && "compact relative isolate bg-meter-panel tabular-nums",
+    { transparent: compact && settings.app.general.transparent }
+  ]}
+  bind:this={screenshotDiv}
+>
+  <LiveEncounterInfo {enc} {screenshotDiv} {compact} />
+  {#if separateBoss}
+    <LiveBossInfo boss={separateBoss} />
   {/if}
   {#if !nineveh.connections.length}
     <div
-      class="absolute top-7 right-0 left-0 flex flex-col gap-1 bg-black/70 p-2 pt-7 text-red-500"
-      style="height: calc(100% - 1.5rem - 1.75rem)"
+      class="absolute right-0 left-0 flex flex-col gap-1 p-2 {compact
+        ? 'top-6 bottom-5 z-50 overflow-y-auto bg-black/90 text-xs text-red-300'
+        : 'top-7 bottom-6 bg-black/70 pt-7 text-red-500'}"
     >
       <div>Warning: No active game connections.</div>
       <div>
@@ -111,17 +132,24 @@
   {/if}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
+    bind:this={scrollArea}
     class="{screenshot.state ? 'overflow-visible' : 'overflow-scroll'} select-none"
-    style="height: calc(100% - 1.5rem - 1.75rem {enc.encounter?.currentBoss && settings.app.meter.bossInfo
-      ? ' - 1.75rem'
-      : ''});"
+    style:height={compact
+      ? expand
+        ? "auto"
+        : "calc(100% - 2.75rem)"
+      : `calc(100% - 1.5rem - 1.75rem ${separateBoss ? " - 1.75rem" : ""})`}
     oncontextmenu={handleRightClick}
   >
     {#if tab === MeterTab.DAMAGE}
       {#if meterState === MeterState.PARTY}
-        <DamageMeterPartySplit {enc} {inspectPlayer} />
+        {#if compact}
+          <CompactRoster {enc} {inspectPlayer} />
+        {:else}
+          <DamageMeterPartySplit {enc} {inspectPlayer} />
+        {/if}
       {:else if meterState === MeterState.PLAYER && player !== undefined}
-        <table class="relative isolate w-full table-fixed">
+        <table class="relative isolate w-full table-fixed" class:compact-table={compact}>
           <PlayerBreakdown entity={player} {enc} {handleRightClick} />
         </table>
       {/if}
@@ -139,5 +167,5 @@
       <LiveDetails />
     {/if}
   </div>
-  <LiveFooter bind:tab />
+  <LiveFooter bind:tab {enc} {compact} />
 </div>

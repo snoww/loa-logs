@@ -7,9 +7,8 @@
   import { getSynergyPercentageDetailsSum } from "#lib/utils/buffs.ts";
 
   import BuffSkillBreakdownRow from "./BuffSkillBreakdownRow.svelte";
-  import QuickTooltip from "./QuickTooltip.svelte";
+  import MeterRowLabel, { getMeterRowFill } from "./MeterRowLabel.svelte";
   import BuffDetailTooltip from "./tooltips/BuffDetailTooltip.svelte";
-  import ClassTooltip from "./tooltips/ClassTooltip.svelte";
 
   interface Props {
     groupedSynergies: Map<string, Map<number, StatusEffect>>;
@@ -35,16 +34,7 @@
 
 {#if tab === MeterTab.SELF_BUFFS || tab === MeterTab.PARTY_BUFFS}
   <tr class="h-7 px-2 py-1 text-xxs {settings.app.general.underlineHovered ? 'hover:underline' : ''}">
-    <td class="pl-1">
-      <ClassTooltip entity={player} />
-    </td>
-    <td colspan="2">
-      <div class="flex truncate">
-        <QuickTooltip tooltip={entityState.name} class="truncate">
-          {entityState.name}
-        </QuickTooltip>
-      </div>
-    </td>
+    <MeterRowLabel state={entityState} />
     {#if groupedSynergies.size > 0}
       {#each buffSummary as synergy (synergy.id)}
         <td class="px-1 text-center">
@@ -56,9 +46,12 @@
     {/if}
     <td
       class="absolute left-0 -z-10 h-7 w-full px-2 py-1"
-      style="background-color: {settings.app.general.splitLines
-        ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
-        : `rgb(from ${entityState.color} r g b / 0.6)`}"
+      style={getMeterRowFill(entityState, 100) ??
+        `background-color: ${
+          settings.app.general.splitLines
+            ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
+            : `rgb(from ${entityState.color} r g b / 0.6)`
+        }`}
     ></td>
   </tr>
 {/if}

@@ -1,0 +1,60 @@
+.compact-table {
+  font-size: clamp(11px, 0.8125rem, 14px);
+  line-height: 1.35;
+  color: var(--row-text);
+}
+
+.compact-table thead {
+  height: 1.55em;
+  color: var(--muted);
+}
+
+.compact-table thead tr {
+  background: var(--surface);
+}
+
+.compact-table thead th {
+  font-size: 0.9em;
+}
+
+.compact-table tbody tr {
+  position: relative;
+  height: 1.75em;
+  border-bottom: 1px solid var(--row-divider);
+  font-size: inherit;
+}
+
+.compact-table tbody tr:hover {
+  background: var(--row-hover);
+}
+
+.compact-table tbody td {
+  padding-inline: 0;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: nowrap;
+}
+
+.compact-table tbody td.text-neutral-200 {
+  color: inherit;
+}
+
+.compact-table tbody td span:is(.text-xxs, .text-xs) {
+  color: inherit;
+  font-size: 0.82em;
+  opacity: 0.7;
+}
+
+.compact-table tbody td.absolute {
+  top: 0;
+  height: 100%;
+  padding: 0;
+  background-color: rgb(from var(--bar) r g b / var(--bar-opacity));
+  box-shadow: inset 2px 0 var(--bar);
+}
+
+@media (height < 14rem) {
+  .compact-table thead {
+    position: relative;
+  }
+}

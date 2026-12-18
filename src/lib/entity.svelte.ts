@@ -19,6 +19,10 @@ import { getCritStats } from "./utils/crit";
 
 export const IDENTITY_BRAND_SKILL_ID = -210230;
 
+export function percent(amount: number, total: number) {
+  return total > 0 ? (amount / total) * 100 : null;
+}
+
 function getContributionScopeMembers(encounter: EncounterState, playerName: string): Entity[] {
   const parties = encounter.parties;
   if (parties.length > 0) {
@@ -138,40 +142,20 @@ export class EntityState {
   });
 
   critStats = $derived(getCritStats(Object.values(this.entity.skills)));
-  critPercentage = $derived.by(() => {
-    if (this.hitsWithoutSpecial > 0) {
-      return customRound((this.entity.skillStats.crits / this.hitsWithoutSpecial) * 100);
-    }
-    return "0";
-  });
+  critRate = $derived(percent(this.entity.skillStats.crits, this.hitsWithoutSpecial));
+  faRate = $derived(percent(this.entity.skillStats.frontAttacks, this.hitsWithoutSpecial));
+  baRate = $derived(percent(this.entity.skillStats.backAttacks, this.hitsWithoutSpecial));
+  fadRate = $derived(percent(this.entity.damageStats.frontAttackDamage, this.damageDealtWithoutSpecialOrHa));
+  badRate = $derived(percent(this.entity.damageStats.backAttackDamage, this.damageDealtWithoutSpecialOrHa));
+
+  critPercentage = $derived(customRound(this.critRate ?? 0));
+  faPercentage = $derived(customRound(this.faRate ?? 0));
+  baPercentage = $derived(customRound(this.baRate ?? 0));
+  fadPercentage = $derived(customRound(this.fadRate ?? 0));
+  badPercentage = $derived(customRound(this.badRate ?? 0));
   critDmgPercentage = $derived.by(() => {
     if (this.hitsWithoutSpecial > 0) {
       return customRound((this.entity.damageStats.critDamage / this.damageDealtWithoutSpecialOrHa) * 100);
-    }
-    return "0";
-  });
-  baPercentage = $derived.by(() => {
-    if (this.hitsWithoutSpecial > 0) {
-      return customRound((this.entity.skillStats.backAttacks / this.hitsWithoutSpecial) * 100);
-    }
-
-    return "0";
-  });
-  badPercentage = $derived.by(() => {
-    if (this.entity.damageStats.backAttackDamage > 0) {
-      return customRound((this.entity.damageStats.backAttackDamage / this.damageDealtWithoutSpecialOrHa) * 100);
-    }
-    return "0";
-  });
-  faPercentage = $derived.by(() => {
-    if (this.hitsWithoutSpecial > 0) {
-      return customRound((this.entity.skillStats.frontAttacks / this.hitsWithoutSpecial) * 100);
-    }
-    return "0";
-  });
-  fadPercentage = $derived.by(() => {
-    if (this.entity.damageStats.frontAttackDamage > 0) {
-      return customRound((this.entity.damageStats.frontAttackDamage / this.damageDealtWithoutSpecialOrHa) * 100);
     }
     return "0";
   });

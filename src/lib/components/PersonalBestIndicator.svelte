@@ -14,10 +14,11 @@
     enc: EncounterState;
     entityState: EntityState;
     compact?: boolean;
+    details?: boolean;
     previewDelta?: number;
   }
 
-  let { enc, entityState, compact = false, previewDelta }: Props = $props();
+  let { enc, entityState, compact = false, details = false, previewDelta }: Props = $props();
 
   let comparison = $derived.by(() => {
     if (!enc.live || !enc.personalBest || !enc.encounter) return null;
@@ -53,7 +54,7 @@
   </span>
 {/snippet}
 
-{#if compact && delta !== undefined}
+{#if compact && !details && delta !== undefined}
   {@render pbDelta(delta)}
 {:else if comparison && delta !== undefined}
   {#snippet pbTooltip()}
@@ -103,7 +104,7 @@
     </span>
   {/snippet}
 
-  <QuickTooltip tooltip={pbTooltip} class="w-14 shrink-0 text-right">
+  <QuickTooltip tooltip={pbTooltip} class="{compact ? 'w-auto' : 'w-14'} shrink-0 text-right">
     {@render pbDelta(delta)}
   </QuickTooltip>
 {/if}

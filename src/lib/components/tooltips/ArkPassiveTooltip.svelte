@@ -1,4 +1,11 @@
+<script module lang="ts">
+  const INDEX_COLORS = ["bg-sky-500/80", "bg-green-600/80", "bg-amber-600/80"];
+  export { renderArkGridIndex };
+</script>
+
 <script lang="ts">
+  import { openUrl } from "@tauri-apps/plugin-opener";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { AP, type APTypes } from "#lib/constants/classes.ts";
   import { EFTable_ArkPassive } from "#lib/constants/EFTable_ArkPassive.ts";
@@ -6,7 +13,6 @@
   import type { ArkPassiveNode } from "#lib/types.ts";
   import { isSupportSpec, LOA_BIBLE_URL, normalizeIlvl } from "#lib/utils.ts";
   import { getArkGridOrderNames } from "#lib/utils/arkGrid.ts";
-  import { openUrl } from "@tauri-apps/plugin-opener";
 
   const { state }: { state: EntityState } = $props();
 
@@ -157,8 +163,6 @@
         return "Unknown";
     }
   }
-
-  const INDEX_COLORS = ["bg-sky-500/80", "bg-green-600/80", "bg-amber-600/80"];
 </script>
 
 {#snippet renderTree(name: string, tree?: ArkPassiveNode[])}
@@ -179,9 +183,9 @@
   {/if}
 {/snippet}
 
-{#snippet renderArkGridIndex(index?: number)}
+{#snippet renderArkGridIndex(index?: number, compact = false)}
   <span
-    class="flex size-4 items-center justify-center rounded-sm font-mono text-white {index
+    class="flex {compact ? 'size-[1em]' : 'size-4'} items-center justify-center rounded-sm font-mono text-white {index
       ? INDEX_COLORS[index - 1]
       : 'bg-neutral-700/80'}"
   >
@@ -193,7 +197,7 @@
   <div class="flex flex-col">
     <div class="flex items-center gap-1">
       <p>{state.name}</p>
-      {#if state.entity.loadoutHash}
+      {#if state.entity.loadoutHash && !state.encounter.compactMeter}
         <button
           class="text-xs text-neutral-300 underline"
           title="View Loadout Snapshot"
