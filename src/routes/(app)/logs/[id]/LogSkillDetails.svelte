@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
+
   import Card from "#lib/components/Card.svelte";
   import { critTooltip } from "#lib/components/CritColumns.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
@@ -10,7 +12,6 @@
   import { abbreviateNumber, customRound, getSkillIcon, timestampToMinutesAndSeconds } from "#lib/utils.ts";
   import { getSkillCastBuffs, getSkillCastSupportBuffs } from "#lib/utils/buffs.ts";
   import { critTierNames, getCastCritStats } from "#lib/utils/crit.ts";
-  import { onDestroy } from "svelte";
 
   let {
     player,
@@ -25,6 +26,7 @@
   let skill = $derived(focusedCast.skillId ? player.skills[focusedCast.skillId] : undefined);
   let cast = $derived(skill ? skill.skillCastLog[focusedCast.cast] : undefined);
   let castCritStats = $derived(skill?.critTiers && cast ? getCastCritStats(cast.hits) : undefined);
+  let maxHitDamage = $derived(cast?.hits.reduce((max, hit) => Math.max(max, hit.damage), 0) ?? 0);
   let totalCastDamage = $derived(cast ? cast.hits.map((hit) => hit.damage).reduce((a, b) => a + b, 0) : 0);
   let totalCastUnbuffedDamage = $derived(
     cast ? cast.hits.map((hit) => hit.unbuffedDamage || 0).reduce((a, b) => a + b, 0) : 0
@@ -155,7 +157,7 @@
               cast.last,
               false,
               true
-            )} ({customRound((cast.last - cast.timestamp) / 1000)}s)
+            )} ({((cast.last - cast.timestamp) / 1000).toFixed(2)}s)
           {/if}
         </div>
 
@@ -210,14 +212,19 @@
           </div>
 
           <!-- cast details -->
-          <table class="table-fixed">
+          <table class="table-fixed [&_td]:pr-2">
             <thead>
               <tr>
                 <td class="w-12 font-semibold">
                   <QuickTooltip tooltip="Each damage tick" class="w-fit">Hits</QuickTooltip>
                 </td>
-                <td class="w-16 font-semibold">
-                  <QuickTooltip tooltip="Time since previous damage tick" class="w-fit">Ticks</QuickTooltip>
+                <td class="w-18 font-semibold">
+                  <QuickTooltip tooltip="Time since cast start" class="w-fit">Elapsed</QuickTooltip>
+                </td>
+                <td class="w-18 font-semibold">
+                  <QuickTooltip tooltip="Time since the previous hit or cast start for the first hit" class="w-fit">
+                    Ticks
+                  </QuickTooltip>
                 </td>
                 <td class="w-12 font-semibold">
                   <QuickTooltip tooltip="Hit modifiers, e.g. Crit, BA, FA" class="w-fit">Mods</QuickTooltip>
@@ -225,8 +232,10 @@
                 <td class="w-16 font-semibold">
                   <QuickTooltip tooltip="Hit damage" class="w-fit">Stagger</QuickTooltip>
                 </td>
-                <td class="w-16 font-semibold">
-                  <QuickTooltip tooltip="Hit damage" class="w-fit">DMG</QuickTooltip>
+                <td class="w-36 font-semibold">
+                  <QuickTooltip tooltip="Hit damage relative to the strongest hit in this cast" class="w-fit">
+                    DMG
+                  </QuickTooltip>
                 </td>
                 {#if anyUdmg}
                   <td class="w-16 font-semibold">
@@ -253,27 +262,21 @@
             </thead>
             <tbody>
               {#each cast.hits as hit, i}
+                {@const timestamp = timestampToMinutesAndSeconds(hit.timestamp, false, true)}
+                {@const previous = cast.hits[i - 1]?.timestamp ?? cast.timestamp}
+                {@const critColor = !hit.crit ? "" : (hit.criticalTier ?? 1) >= 2 ? "text-red-300" : "text-amber-300"}
                 <tr>
                   <td class="h-7 font-mono">#{i + 1}</td>
-                  {#if i === 0}
-                    <td class="font-mono">
-                      <QuickTooltip
-                        tooltip={`${timestampToMinutesAndSeconds(hit.timestamp, false, true)}`}
-                        class="w-fit"
-                      >
-                        +{customRound((hit.timestamp - cast.timestamp) / 1000)}s
-                      </QuickTooltip>
-                    </td>
-                  {:else}
-                    <td class="font-mono">
-                      <QuickTooltip
-                        tooltip={`${timestampToMinutesAndSeconds(hit.timestamp, false, true)}`}
-                        class="w-fit"
-                      >
-                        +{customRound((hit.timestamp - cast.hits[i - 1].timestamp) / 1000)}s
-                      </QuickTooltip>
-                    </td>
-                  {/if}
+                  <td class="font-mono">
+                    <QuickTooltip tooltip={timestamp} class="w-fit">
+                      +{((hit.timestamp - cast.timestamp) / 1000).toFixed(2)}s
+                    </QuickTooltip>
+                  </td>
+                  <td class="font-mono text-neutral-400">
+                    <QuickTooltip tooltip={timestamp} class="w-fit">
+                      +{((hit.timestamp - previous) / 1000).toFixed(2)}s
+                    </QuickTooltip>
+                  </td>
                   <td class="font-mono">
                     <div class="flex items-center gap-1">
                       {#if hit.crit}
@@ -281,14 +284,14 @@
                           tooltip={hit.criticalTier
                             ? `${critTierNames[hit.criticalTier]} Critical Hit`
                             : "Critical Hit"}
-                          class="w-fit">C{hit.criticalTier ?? ""}</QuickTooltip
+                          class="w-fit {critColor}">C{hit.criticalTier ?? ""}</QuickTooltip
                         >
                       {/if}
                       {#if hit.backAttack}
-                        <QuickTooltip tooltip="Back Attack" class="w-fit">B</QuickTooltip>
+                        <QuickTooltip tooltip="Back Attack" class="w-fit text-blue-300">B</QuickTooltip>
                       {/if}
                       {#if hit.frontAttack}
-                        <QuickTooltip tooltip="Front Attack" class="w-fit">F</QuickTooltip>
+                        <QuickTooltip tooltip="Front Attack" class="w-fit text-emerald-300">F</QuickTooltip>
                       {/if}
                       {#if !hit.crit && !hit.backAttack && !hit.frontAttack}
                         -
@@ -304,8 +307,14 @@
                       {/if}
                     </QuickTooltip>
                   </td>
-                  <td class="font-mono">
-                    <QuickTooltip tooltip={hit.damage.toLocaleString()} class="w-fit">
+                  <td class="font-mono {critColor}">
+                    <QuickTooltip tooltip={hit.damage.toLocaleString()} class="flex w-fit items-center gap-2">
+                      <div class="w-16 shrink-0">
+                        <div
+                          class="h-1.5 rounded-xs bg-current"
+                          style:width={`${maxHitDamage > 0 ? (hit.damage / maxHitDamage) * 100 : 0}%`}
+                        ></div>
+                      </div>
                       {abbreviateNumber(hit.damage)}
                     </QuickTooltip>
                   </td>

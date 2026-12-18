@@ -153,7 +153,7 @@
         const skillLogBosses = [
           ...getBossHpSeries(bossHpLogs, skillLogLegend, skillLogLen, 1),
           ...getPlayerIncapSeries(player, encounter.fightStart, encounter.lastCombatPacket)
-        ];
+        ].map((series) => ({ ...series, silent: true }));
         if (hasSkillDetails) {
           chartOptions = getDetailedSkillLogChart(
             player,

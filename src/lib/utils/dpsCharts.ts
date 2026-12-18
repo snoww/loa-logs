@@ -1,3 +1,6 @@
+import { format } from "echarts/core";
+import Heap from "heap-js";
+
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { bossHpMap } from "#lib/constants/encounters.ts";
 import { settings } from "#lib/stores.svelte.ts";
@@ -22,7 +25,6 @@ import {
   timestampToMinutesAndSeconds,
   timeToSeconds
 } from "#lib/utils.ts";
-import Heap from "heap-js";
 
 import { defaultOptions } from "../charts";
 
@@ -354,7 +356,7 @@ export function getDetailedSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: getSkillTimelineTooltip(entities),
+    tooltip: getSkillTimelineTooltip(sortedSkills, "skillCastLog", entities),
     legend: [
       {
         data: [...skills].reverse(),
@@ -450,19 +452,30 @@ export function getDetailedSkillLogChart(
   };
 }
 
-function getSkillTimelineTooltip(entities?: Record<string, Entity>) {
+function getSkillTimelineTooltip(skills: Skill[], log: "skillCastLog" | "castLog", entities?: Record<string, Entity>) {
   return {
     trigger: "axis",
+    confine: true,
+    backgroundColor: "#27272a",
+    borderColor: "#52525b",
+    textStyle: { color: "#fafafa", fontSize: 13 },
     formatter(params: any[]) {
-      let output = `<div style="font-weight: 600">${params[0].name}</div><div style="min-width: 10rem">`;
-      const bossTooltips: string[] = [];
-      const skillTooltips: string[] = [];
+      const overlays: string[] = [];
+      const casts: { timestamp: number; html: string }[] = [];
       params.forEach((p) => {
         if (p.seriesType === "scatter") {
-          skillTooltips.push(p.seriesName);
+          const skill = skills[p.seriesIndex];
+          const cast = skill[log][p.dataIndex];
+          const timestamp = typeof cast === "number" ? cast : cast.timestamp;
+          const html = `<div class="mt-1.5 flex items-center gap-2 border-t border-zinc-700 pt-1.5">
+            <img class="size-6 rounded-sm" src="${format.encodeHTML(getSkillIcon(skill.icon))}" alt="" />
+            <span class="font-semibold">${format.encodeHTML(skill.name)} <span class="font-normal text-zinc-300">#${p.dataIndex + 1}</span></span>
+            <span class="ml-auto pl-2 font-mono font-semibold">${timestampToMinutesAndSeconds(timestamp, false, true)}</span>
+          </div>`;
+          casts.push({ timestamp, html });
         } else if (!Array.isArray(p.value)) {
           // Incapacitation series are nonzero only while the effect is active.
-          if (p.value) skillTooltips.push(p.seriesName);
+          if (p.value) overlays.push(format.encodeHTML(p.seriesName));
         } else {
           // Boss HP series
           let value = p.value[1] + "%";
@@ -473,17 +486,14 @@ function getSkillTimelineTooltip(entities?: Record<string, Entity>) {
             const bossHpBars = Math.floor(bossMaxHpBars * (parseFloat(value) / 100));
             value = bossHpBars + "x (" + value + ")";
           }
-          bossTooltips.push(
-            `<div style="display:flex; justify-content: space-between;"><div style="padding-right: 1rem;font-weight: 600;">${label}</div><div style="font-weight: 600;">${value}</div></div>`
-          );
+          overlays.push(`${p.marker}${format.encodeHTML(label)} &nbsp;${value}`);
         }
       });
-      output += bossTooltips.join("");
-      if (skillTooltips.length > 0) {
-        output += skillTooltips.join("<br/>");
-      }
-      output += "</div>";
-      return output;
+      casts.sort((a, b) => a.timestamp - b.timestamp);
+      return `<div class="flex justify-between gap-4 text-xs">
+        <span class="font-mono font-semibold">${format.encodeHTML(params[0].name)}</span>
+        <span class="text-right text-zinc-300">${overlays.join("<br/>")}</span>
+      </div>${casts.map((cast) => cast.html).join("")}`;
     }
   };
 }
@@ -534,7 +544,7 @@ export function getBasicSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: getSkillTimelineTooltip(entities),
+    tooltip: getSkillTimelineTooltip(sortedSkills, "castLog", entities),
     legend: {
       top: 0,
       bottom: "auto",
@@ -602,7 +612,7 @@ export function getBasicSkillLogChart(
           symbolSize: [20, 20],
           symbolKeepAspect: true,
           yAxisIndex: 0,
-          data: skill.castLog.map((cast) => [secondsToMinutesAndSeconds(cast / 1000), skill.name])
+          data: skill.castLog.map((cast) => [timestampToMinutesAndSeconds(cast), skill.name])
         };
       }),
       ...chartBosses
