@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { flip } from "svelte/animate";
 
   import { type CompactColumn, compactColumns, minCompactColumns } from "#lib/compactColumns.ts";
@@ -8,6 +9,7 @@
   import ClassTooltip from "#lib/components/tooltips/ClassTooltip.svelte";
   import { estherNameToIcon } from "#lib/constants/esthers.ts";
   import type { EncounterState } from "#lib/encounter.svelte.ts";
+  import { EntityState } from "#lib/entity.svelte.ts";
   import { settings } from "#lib/stores.svelte.ts";
   import { EntityType } from "#lib/types.ts";
   import {
@@ -30,7 +32,20 @@
 
   let { enc, inspectPlayer }: Props = $props();
 
-  const players = $derived(getMetrics(enc));
+  // Keep one set of reactive stats per visible player across encounter snapshots.
+  let states = $state.raw<EntityState[]>([]);
+  $effect.pre(() => {
+    const previous = untrack(() => new Map(states.map((state) => [state.entity.name, state])));
+    states = enc.players.map((entity) => {
+      const state = previous.get(entity.name);
+      if (!state) return new EntityState(entity, enc);
+      state.entity = entity;
+      state.encounter = enc;
+      return state;
+    });
+  });
+
+  const players = $derived(getMetrics(enc, states));
   const columns = $derived(settings.app.meter.compactColumns);
   const headers = $derived(compactColumns(enc.curSettings.positionalDmgPercent));
   const tracks = $derived(

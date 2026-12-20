@@ -1,6 +1,6 @@
 import { isSupportClassId, isSupportSpec } from "#lib/constants/support.ts";
 import type { EncounterState } from "#lib/encounter.svelte.ts";
-import { EntityState, percent } from "#lib/entity.svelte.ts";
+import { type EntityState, percent } from "#lib/entity.svelte.ts";
 import { EntityType } from "#lib/types.ts";
 
 // Weight by eligible damage. Hyper Awakening benefits from T but not AP, Brand or Identity.
@@ -27,7 +27,7 @@ function coverage(recipients: EntityState[]) {
   return [percent(ap, eligible), percent(brand, eligible), percent(identity, eligible), percent(t, eligibleT)];
 }
 
-export function getMetrics(enc: EncounterState) {
+export function getMetrics(enc: EncounterState, states: EntityState[]) {
   const hasNdps = enc.anyRdpsContributions;
   const byDamage = enc.curSettings.positionalDmgPercent;
   // A stale roster can still list the same name in two parties.
@@ -35,8 +35,8 @@ export function getMetrics(enc: EncounterState) {
   enc.partyInfo?.forEach((names, index) => {
     for (const name of names) parties.set(name, parties.has(name) ? null : index + 1);
   });
-  const rows = enc.players.map((entity) => {
-    const state = new EntityState(entity, enc);
+  const rows = states.map((state) => {
+    const entity = state.entity;
     const isPlayer = entity.entityType === EntityType.PLAYER;
     const isSupport = isPlayer && (entity.spec != null ? isSupportSpec(entity.spec) : isSupportClassId(entity.classId));
     const party = isPlayer ? (parties.get(entity.name) ?? null) : null;
