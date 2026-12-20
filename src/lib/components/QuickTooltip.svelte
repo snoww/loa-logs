@@ -22,13 +22,12 @@
 
   const {
     elements: { trigger, content, arrow },
-    options: { disableHoverableContent },
+    options: { disableHoverableContent, forceVisible },
     states: { open }
   } = createTooltip({
     group: true,
     openDelay: delay,
     closeDelay: 0,
-    forceVisible: true,
     positioning: {
       placement,
       get flip() {
@@ -42,6 +41,15 @@
       }
     }
   });
+
+  // Attach before Melt's action so teardown releases its Escape listener before it unsubscribes.
+  function tooltipVisibility() {
+    forceVisible.set(true);
+    return () => {
+      open.set(false);
+      forceVisible.set(false);
+    };
+  }
 
   // Let the cursor cross a compact tooltip to the next stat, unless the tip needs scrolling.
   function meterInteraction(node: HTMLElement) {
@@ -77,6 +85,7 @@
 {#if $open}
   {@const compact = isCompact?.()}
   <div
+    {@attach tooltipVisibility}
     use:melt={$content}
     transition:fade={{ duration: 100 }}
     class:compact-meter-tooltip={compact}
