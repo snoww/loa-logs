@@ -1,3 +1,4 @@
+pub mod boss_timeline;
 pub mod data;
 pub mod encounter;
 pub mod entity;
@@ -7,6 +8,7 @@ pub mod skill;
 pub mod status_effect;
 mod utils;
 
+pub use boss_timeline::*;
 pub use data::*;
 pub use encounter::*;
 pub use entity::*;

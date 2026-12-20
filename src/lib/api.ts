@@ -168,6 +168,7 @@ export const getRaidProgressionStatistics = (criteria: RaidProgressionCriteria):
 export interface PersonalBestCriteria {
   localPlayer: string;
   bosses: string[];
+  bossNpcId: number;
   difficulty: string;
   isSupport: boolean;
   bossOnlyDamage: boolean;

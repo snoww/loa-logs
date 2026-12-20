@@ -284,20 +284,23 @@ impl Repository {
             bosses.insert(boss.clone());
             bosses.insert(normalize_boss_name(boss));
         }
-        if bosses.is_empty() {
+        if !bosses
+            .iter()
+            .any(|name| is_raid_boss(name, criteria.boss_npc_id))
+        {
             return Ok(None);
         }
         let connection = self.0.get()?;
         let mut params: Vec<rusqlite::types::Value> = vec![
-            rusqlite::types::Value::Text(criteria.local_player),
+            rusqlite::types::Value::Text(criteria.local_player.clone()),
             rusqlite::types::Value::Integer(if criteria.boss_only_damage { 1 } else { 0 }),
         ];
 
         let boss_placeholders = std::iter::repeat_n("?", bosses.len())
             .collect::<Vec<_>>()
             .join(",");
-        for boss in bosses {
-            params.push(rusqlite::types::Value::Text(boss));
+        for boss in &bosses {
+            params.push(rusqlite::types::Value::Text(boss.clone()));
         }
 
         let difficulty_filter = if criteria.difficulty.is_empty() {
@@ -350,6 +353,7 @@ impl Repository {
                     e.local_player,
                     enc.misc,
                     enc.boss_hp_log,
+                    boss.npc_id AS boss_npc_id,
                     boss.max_hp AS boss_max_hp,
                     le.support_ap,
                     le.support_brand,
@@ -377,7 +381,9 @@ impl Repository {
                     continue;
                 };
 
-                let boss_name: String = row.get("current_boss")?;
+                let Some(boss_name) = personal_best_raid_boss(row)? else {
+                    continue;
+                };
                 let misc_str: String = row.get("misc").unwrap_or_default();
                 let mut misc = serde_json::from_str::<EncounterMisc>(misc_str.as_str()).ok();
 
@@ -443,57 +449,83 @@ impl Repository {
             return Ok(None);
         }
 
+        // Rank only metadata. A clear with a missing nDPS curve can still win on DPS.
         let query = format!(
-            "SELECT
-                e.id,
-                e.fight_start,
-                enc.last_combat_packet,
-                e.current_boss,
-                e.difficulty,
-                COALESCE(e.my_ndps, 0) AS my_ndps,
-                COALESCE(e.my_dps, 0) AS my_dps,
-                enc.misc,
-                enc.boss_hp_log,
-                boss.max_hp AS boss_max_hp,
-                le.damage_stats
-            {matching_encounters}
-              AND (e.my_ndps > 0 OR e.my_dps > 0)
-            ORDER BY e.my_ndps DESC, e.fight_start DESC, e.id DESC"
+            "WITH candidates AS (
+                SELECT e.id, e.fight_start, enc.last_combat_packet, e.current_boss, e.difficulty,
+                       e.my_ndps, e.my_dps, enc.boss_timeline IS NOT NULL AS has_timeline,
+                       boss.npc_id AS boss_npc_id, boss.max_hp AS boss_max_hp
+                {matching_encounters}
+            ), metrics(use_ndps) AS (VALUES (1), (0))
+            SELECT *, CASE WHEN use_ndps THEN my_ndps ELSE my_dps END AS final_dps
+            FROM candidates CROSS JOIN metrics
+            WHERE final_dps > 0
+            ORDER BY has_timeline DESC, use_ndps DESC, final_dps DESC, fight_start DESC, id DESC"
         );
-
         let mut statement = connection.prepare(&query)?;
+        let mut payloads = connection.prepare(
+            "SELECT enc.boss_timeline, le.damage_stats
+             FROM encounter enc JOIN entity le ON le.encounter_id = enc.id
+             WHERE enc.id = ? AND le.name = ?",
+        )?;
+        let mut legacy_hp =
+            connection.prepare("SELECT misc, boss_hp_log FROM encounter WHERE id = ?")?;
         let mut rows = statement.query(params_from_iter(params))?;
-        let mut dps_fallback = None;
 
         while let Some(row) = rows.next()? {
+            let Some(boss_name) = personal_best_raid_boss(row)? else {
+                continue;
+            };
             let id: i32 = row.get("id")?;
-            let fight_start: i64 = row.get("fight_start")?;
-            let my_ndps: i64 = row.get("my_ndps")?;
-            let my_dps: i64 = row.get("my_dps")?;
-            let dps_rank = (my_dps, fight_start, id);
-            let can_use_dps = my_dps > 0
-                && dps_fallback
-                    .as_ref()
-                    .is_none_or(|(best_rank, _)| dps_rank > *best_rank);
-            if my_ndps <= 0 && !can_use_dps {
+            let mut payload = payloads.query(params![id, criteria.local_player])?;
+            let Some(data) = payload.next()? else {
                 continue;
-            }
+            };
+            let boss_timeline = if row.get("has_timeline")? {
+                let Some(CompressedJson(timeline)) = data
+                    .get::<_, CompressedJson<BossTimeline>>("boss_timeline")
+                    .ok()
+                else {
+                    continue;
+                };
+                if !usable_boss_timeline(&timeline, &bosses, criteria.boss_npc_id) {
+                    continue;
+                }
+                Some(timeline)
+            } else {
+                None
+            };
 
-            let damage_stats: DamageStats = decode_json_column(row, "damage_stats")?;
-            let use_ndps = my_ndps > 0 && !damage_stats.ndps_average.is_empty();
-            if !use_ndps && (!can_use_dps || damage_stats.dps_average.is_empty()) {
+            let Some(damage_stats) = decode_json_column::<DamageStats>(data, "damage_stats").ok()
+            else {
                 continue;
-            }
-
-            let boss_name: String = row.get("current_boss")?;
-            let misc_str: String = row.get("misc").unwrap_or_default();
-            let mut misc = serde_json::from_str::<EncounterMisc>(misc_str.as_str()).ok();
-            let boss_hp_log = read_personal_best_boss_hp_log(row, misc.as_mut())?;
-            if !boss_hp_log.values().any(|samples| !samples.is_empty()) {
+            };
+            let use_ndps: bool = row.get("use_ndps")?;
+            let curve = if use_ndps {
+                &damage_stats.ndps_average
+            } else {
+                &damage_stats.dps_average
+            };
+            if !curve.iter().any(|&dps| dps > 0) {
                 continue;
             }
 
             let boss_max_hp: Option<i64> = row.get("boss_max_hp")?;
+            let mut boss_hp_log = HashMap::new();
+            if boss_timeline.is_none()
+                || (boss_name == AMBIGUOUS_BRELSHAZA_BOSS && !boss_max_hp.is_some_and(|hp| hp > 0))
+            {
+                let mut legacy = legacy_hp.query([id])?;
+                let Some(log) = legacy.next()? else {
+                    continue;
+                };
+                let misc_str: String = log.get("misc").unwrap_or_default();
+                let mut misc = serde_json::from_str::<EncounterMisc>(&misc_str).ok();
+                boss_hp_log = read_personal_best_boss_hp_log(log, misc.as_mut())?;
+                if !boss_hp_log.values().any(|samples| !samples.is_empty()) {
+                    continue;
+                }
+            }
             if !matches_boss_max_hp_bounds(
                 &boss_name,
                 boss_max_hp,
@@ -504,6 +536,7 @@ impl Repository {
                 continue;
             }
 
+            let fight_start: i64 = row.get("fight_start")?;
             let last_combat_packet: i64 = row.get("last_combat_packet")?;
             // The legacy DPS curve ends on a five-second sample and has no fight-end sample.
             let curve_end_seconds = (use_ndps && last_combat_packet > fight_start)
@@ -518,23 +551,25 @@ impl Repository {
                 .get::<_, Option<String>>("difficulty")?
                 .filter(|d| !d.is_empty());
 
-            let personal_best = PersonalBest {
+            return Ok(Some(PersonalBest {
                 id,
                 fight_start,
                 difficulty,
                 ndps_average,
                 dps_average,
                 curve_end_seconds,
-                boss_hp_log,
+                final_dps: Some(row.get("final_dps")?),
+                boss_hp_log: if boss_timeline.is_none() {
+                    boss_hp_log
+                } else {
+                    HashMap::new()
+                },
+                boss_timeline,
                 ..PersonalBest::default()
-            };
-            if use_ndps {
-                return Ok(Some(personal_best));
-            }
-            dps_fallback = Some((dps_rank, personal_best));
+            }));
         }
 
-        Ok(dps_fallback.map(|(_, personal_best)| personal_best))
+        Ok(None)
     }
 
     pub fn delete_all_uncleared_encounters(&self, keep_favorites: bool) -> Result<()> {
@@ -683,6 +718,7 @@ impl Repository {
         let InsertEncounterArgs {
             encounter,
             boss_hp_log,
+            boss_timeline,
             raid_clear,
             party_info,
             meter_version,
@@ -756,6 +792,7 @@ impl Repository {
             json!(misc),
             DB_VERSION,
             compress_json(boss_hp_log)?,
+            boss_timeline.as_ref().map(compress_json).transpose()?,
         ];
 
         let mut statement = transaction.prepare_cached(INSERT_ENCOUNTER)?;
@@ -913,6 +950,40 @@ impl Repository {
 
         Ok(())
     }
+}
+
+fn usable_boss_timeline(timeline: &BossTimeline, bosses: &BTreeSet<String>, npc_id: u32) -> bool {
+    timeline.version == 1
+        && !timeline.invalid
+        && !timeline.interrupted
+        && timeline.bosses.iter().any(|track| {
+            track.npc_id != 0
+                && (track.npc_id == npc_id
+                    || crate::data::NPC_DATA
+                        .get(&track.npc_id)
+                        .and_then(|npc| npc.name.as_deref())
+                        .is_some_and(|name| {
+                            is_raid_boss(name, track.npc_id)
+                                && (bosses.contains(name)
+                                    || bosses.contains(&normalize_boss_name(name)))
+                        }))
+                && (track.max_hp > 0 || track.max_hp_changes.iter().any(|&(_, hp)| hp > 0))
+                && track.hp.iter().any(|&(_, _, activity)| activity != 0)
+                && track.hp.windows(2).any(|pair| pair[0].1 > pair[1].1)
+        })
+}
+
+fn personal_best_raid_boss(row: &rusqlite::Row) -> Result<Option<String>> {
+    let name: String = row.get("current_boss")?;
+    let npc_id: Option<u32> = row.get("boss_npc_id")?;
+    // Older logs without a boss ID can only use the already validated live match.
+    if let Some(id) = npc_id
+        && id != 0
+        && !is_raid_boss(&name, id)
+    {
+        return Ok(None);
+    }
+    Ok(Some(name))
 }
 
 fn read_personal_best_boss_hp_log(
@@ -3954,6 +4025,7 @@ mod tests {
                     ndps_damage_log: HashMap::new(),
                     cast_log: HashMap::new(),
                     boss_hp_log: HashMap::new(),
+                    boss_timeline: None,
                     raid_clear: true,
                     party_info: vec![vec!["Player".into()]],
                     raid_difficulty: "Hard".into(),
@@ -4082,6 +4154,7 @@ mod tests {
                     ndps_damage_log: HashMap::new(),
                     cast_log: HashMap::new(),
                     boss_hp_log: HashMap::new(),
+                    boss_timeline: None,
                     raid_clear: true,
                     party_info: vec![vec!["Player".into(), "Atropine".into()]],
                     raid_difficulty: "Hard".into(),
@@ -4177,7 +4250,16 @@ mod tests {
         let database = Database::memory(version).unwrap();
 
         let repository = database.create_repository();
-        let args = build_args(version);
+        let mut args = build_args(version);
+        args.boss_timeline = Some(BossTimeline {
+            bosses: vec![BossTrack {
+                npc_id: 620210,
+                max_hp: 100_000_000_000,
+                hp: vec![(0, 100_000_000_000, 0), (250, 99_000_000_000, 3)],
+                ..Default::default()
+            }],
+            ..Default::default()
+        });
 
         let expected_encounter = {
             let mut cloned = args.clone();
@@ -4189,6 +4271,16 @@ mod tests {
 
         let id = repository.insert_data(args).unwrap();
         let id_str = id.to_string();
+
+        let CompressedJson(timeline): CompressedJson<BossTimeline> = database
+            .get_connection()
+            .query_row(
+                "SELECT boss_timeline FROM encounter WHERE id = ?",
+                [id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(timeline.bosses[0].hp[1], (250, 99_000_000_000, 3));
 
         let actual_encounter = repository.get_encounter(&id_str).unwrap();
         let filter = SearchFilter {
@@ -4354,6 +4446,68 @@ mod tests {
             let local_player = expected_encounter.entities.get(local_player_name).unwrap();
             assert!(preview.my_dps > 0);
             assert_eq!(preview.my_dps, local_player.damage_stats.dps);
+        }
+
+        check_personal_best_selection(&database, &expected_encounter.local_player, preview.my_dps);
+    }
+
+    fn check_personal_best_selection(database: &Database, local_player: &str, dps: i64) {
+        assert!(is_raid_boss("Red Doom Narkiel", 0));
+        assert!(is_raid_boss("Chaos Lightning Dragon Jade", 620451));
+
+        // The guardian and a non-raid boss share the name Lumerus.
+        let repository = database.create_repository();
+        let lookup = |boss_npc_id| {
+            repository
+                .get_personal_best(PersonalBestCriteria {
+                    local_player: local_player.into(),
+                    bosses: vec!["Lumerus".into()],
+                    boss_npc_id,
+                    difficulty: "Hard".into(),
+                    ..Default::default()
+                })
+                .unwrap()
+        };
+        let only = lookup(620210).unwrap();
+        assert!(only.boss_timeline.is_some() && only.boss_hp_log.is_empty());
+        assert_eq!(only.final_dps, Some(dps));
+        assert!(lookup(720011).is_none());
+        let connection = database.get_connection();
+        for (saved_id, expected) in [(720011, false), (0, true)] {
+            connection
+                .execute(
+                    "UPDATE entity SET npc_id = ? WHERE name = 'Lumerus'",
+                    [saved_id],
+                )
+                .unwrap();
+            assert_eq!(lookup(620210).is_some(), expected);
+        }
+
+        // A higher legacy nDPS clear loses even to a single timeline with only a DPS curve.
+        let mut legacy = build_args("1.14.0");
+        legacy.ndps_damage_log = legacy.damage_log.clone();
+        let legacy_id = repository.insert_data(legacy).unwrap();
+        connection
+            .execute(
+                "UPDATE encounter_preview SET my_ndps = ? WHERE id = ?",
+                params![dps + 1, legacy_id],
+            )
+            .unwrap();
+        assert_eq!(lookup(620210).unwrap().id, only.id);
+
+        let mut interrupted = only.boss_timeline.unwrap();
+        interrupted.interrupted = true;
+        for blob in [compress_json(&interrupted).unwrap(), vec![0xff]] {
+            connection
+                .execute(
+                    "UPDATE encounter SET boss_timeline = ? WHERE id = ?",
+                    params![blob, only.id],
+                )
+                .unwrap();
+            let fallback = lookup(620210).unwrap();
+            assert_eq!(fallback.id as i64, legacy_id);
+            assert_eq!(fallback.final_dps, Some(dps + 1));
+            assert!(fallback.boss_timeline.is_none() && !fallback.boss_hp_log.is_empty());
         }
     }
 
@@ -4905,12 +5059,7 @@ mod tests {
         let raid_builder = RaidBuilder::new()
             .add_party((player11, player12, player13, player14))
             .add_party((player21, player22, player23, player24))
-            .set_boss(
-                "Mordum, the Abyssal Punisher",
-                485800,
-                1_100_000_000_000,
-                15,
-            )
+            .set_boss("Lumerus", 620210, 1_100_000_000_000, 15)
             .set_region("EUC")
             .set_version(version)
             .set_damage_range(1_000_000, 2_000_000)
@@ -5084,6 +5233,7 @@ mod tests {
             }
 
             let misc = EncounterMisc {
+                boss_progress: None,
                 boss_hp_log: None,
                 raid_clear: Some(true),
                 party_info: Some(party_info.clone()),
@@ -5138,6 +5288,7 @@ mod tests {
                 ndps_damage_log: HashMap::new(),
                 cast_log,
                 boss_hp_log: boss_hp_logs,
+                boss_timeline: None,
                 raid_clear: true,
                 party_info: party_vec,
                 raid_difficulty: self.difficulty.clone(),

@@ -419,6 +419,7 @@ pub struct SupportBuffs {
 pub struct PersonalBestCriteria {
     pub local_player: String,
     pub bosses: Vec<String>,
+    pub boss_npc_id: u32,
     pub difficulty: String,
     pub is_support: bool,
     pub boss_only_damage: bool,
@@ -440,6 +441,10 @@ pub struct PersonalBest {
     pub dps_average: Vec<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub curve_end_seconds: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub final_dps: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boss_timeline: Option<crate::models::BossTimeline>,
     #[serde(skip_serializing_if = "HashMap::is_empty")]
     pub boss_hp_log: HashMap<String, Vec<crate::models::BossHpLog>>,
     #[serde(skip_serializing_if = "Option::is_none")]

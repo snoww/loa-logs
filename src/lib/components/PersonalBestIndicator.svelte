@@ -2,13 +2,14 @@
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import type { EncounterState } from "#lib/encounter.svelte.ts";
   import type { EntityState } from "#lib/entity.svelte.ts";
-  import { abbreviateNumber, getBossHpBars } from "#lib/utils.ts";
+  import { abbreviateNumber } from "#lib/utils.ts";
   import {
     evaluatePersonalBest,
     formatPbLogMeta,
     formatSignedAbbreviated,
     formatSignedFixed
   } from "#lib/utils/personalBest.ts";
+  import { BOSS_ACTIVITY_WINDOW_MS } from "#lib/utils/personalBestMatcher.ts";
 
   interface Props {
     enc: EncounterState;
@@ -22,18 +23,23 @@
 
   let comparison = $derived.by(() => {
     if (!enc.live || !enc.personalBest || !enc.encounter) return null;
-    const misc = enc.encounter.encounterDamageStats.misc;
+    const { encounterDamageStats, cleared, lastCombatPacket, fightStart } = enc.encounter;
+    const combatDuration = lastCombatPacket - fightStart;
+    // The meter clock keeps ticking through gaps with no damage packets.
+    if (!cleared && !enc.personalBest.isSupport && enc.duration - combatDuration > BOSS_ACTIVITY_WINDOW_MS) return null;
+    const misc = encounterDamageStats.misc;
     return evaluatePersonalBest({
       pb: enc.personalBest,
       entity: entityState.entity,
       damageDealt: entityState.damageDealt,
       baseDamage: entityState.baseDamage,
-      durationMs: enc.duration,
-      fightStart: enc.encounter.fightStart,
+      durationMs: cleared ? combatDuration : enc.duration,
+      fightStart,
       intermissionStart: misc?.intermissionStart,
       intermissionEnd: misc?.intermissionEnd,
       rdpsValid: misc?.rdpsValid,
-      currentBoss: enc.encounter.currentBoss,
+      match: enc.personalBestMatch,
+      cleared,
       localSupportBuffs: enc.encounter.localSupportBuffs
     });
   });
@@ -61,10 +67,7 @@
   {#snippet pbTooltip()}
     <span class="flex min-w-55 flex-col leading-[1.55] tracking-tighter tabular-nums">
       {#if comparison.kind === "dps"}
-        {@const boss = enc.encounter?.currentBoss}
-        {@const totalBars = boss ? getBossHpBars(boss) : 1}
-        {@const bars = (comparison.bossHpPercent / 100) * totalBars}
-        {@const remainingBars = (boss?.currentShield ?? 0) > 0 ? Math.round(bars) : Math.ceil(bars)}
+        {@const match = comparison.match}
         <span>
           <span class="text-neutral-400">{comparison.metric}</span>
           {abbreviateNumber(comparison.liveDps)}
@@ -72,7 +75,16 @@
           &middot;
           {abbreviateNumber(comparison.pbDps)}
           <span class="text-neutral-400">
-            PB at {totalBars > 1 ? `${remainingBars}x` : `${comparison.bossHpPercent.toFixed(1)}% boss HP`}
+            PB at
+            {#if !match}
+              clear
+            {:else if match.shieldPercent !== undefined}
+              {match.shieldPercent.toFixed(1)}% shield
+            {:else if match.hpBars > 1}
+              {Math.ceil((match.bossHpPercent / 100) * match.hpBars)}x
+            {:else}
+              {match.bossHpPercent.toFixed(1)}% boss HP
+            {/if}
           </span>
         </span>
         <span class={deltaColor}>

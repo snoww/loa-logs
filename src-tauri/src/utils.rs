@@ -6,7 +6,7 @@ use hashbrown::HashMap;
 use serde::Deserialize;
 
 use crate::{
-    data::RAID_MAP,
+    data::{NPC_DATA, RAID_MAP},
     models::{ArkPassiveNode, Encounter, EncounterEntity, EntityType, StatusEffect},
 };
 
@@ -31,13 +31,15 @@ pub const SUPPORT_SPECS: [&str; 4] = [
     "Liberator",
 ];
 
+const ARGEOS_JADE: &str = "Chaos Lightning Dragon Jade";
+
 pub fn normalize_boss_name(boss_name: &str) -> String {
     match boss_name {
-        "Chaos Lightning Dragon Jade" => "Argeos",
+        ARGEOS_JADE => "Argeos",
         "Vicious Argeos" | "Ruthless Lakadroff" | "Untrue Crimson Yoho" | "Despicable Skolakia" => {
             "Behemoth, the Storm Commander"
         }
-        "Krathoios's Tail" => "Krathoios",
+        "Krathios's Tail" => "Krathios",
         _ => boss_name,
     }
     .to_string()
@@ -634,6 +636,15 @@ pub fn get_player_spec(
         _ => "Unknown",
     }
     .to_string()
+}
+
+pub fn is_raid_boss(name: &str, npc_id: u32) -> bool {
+    // Some raid targets share the ordinary "boss" grade with field bosses.
+    name == ARGEOS_JADE
+        || RAID_MAP.contains_key(name)
+        || NPC_DATA
+            .get(&npc_id)
+            .is_some_and(|npc| matches!(npc.grade.as_str(), "raid" | "epic_raid" | "commander"))
 }
 
 pub fn boss_to_raid_map(boss: &str, max_hp: i64) -> Option<String> {

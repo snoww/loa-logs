@@ -87,6 +87,58 @@ export interface PersonalBest {
   curveEndSeconds?: number;
   bossHpLog?: Record<string, Array<BossHpLog>>;
   buffPerformance?: number;
+  bossTimeline?: BossTimeline;
+  finalDps?: number;
+}
+
+export interface BossTimeline {
+  version: number;
+  bosses: BossTrack[];
+  interrupted: boolean;
+  invalid: boolean;
+  transitions: [number, number][];
+}
+
+export interface BossTrack {
+  npcId: number;
+  maxHp: number;
+  hpBars: number;
+  ownerIndex: number | null;
+  firstSeen: number;
+  lastSeen: number;
+  death: number | null;
+  removal: number | null;
+  hp: [number, number, number][];
+  maxHpChanges: [number, number][];
+  casts: [number, number][];
+  shields: BossShield[];
+  shieldDamage?: [number, number][];
+}
+
+export interface BossShield {
+  effectId: number;
+  applied: number;
+  initial: number | null;
+  updates: [number, number][];
+  removed: number | null;
+  reason: number | null;
+}
+
+export interface LiveBoss {
+  index: number;
+  npcId: number;
+  guardian?: boolean;
+  name: string;
+  hpBars: number;
+  firstSeen: number;
+  ownerIndex?: number;
+  maxHp: number;
+  hp: [number, number, number][];
+  death?: number;
+  rise?: [number, number, number];
+  casts?: [number, number][];
+  shields?: { effectId: number; applied: number; initial?: number; balance?: number }[];
+  lastShieldDamage?: number;
 }
 
 export interface CharacterStatistics {
@@ -303,6 +355,7 @@ export interface EncounterDamageStats {
 }
 
 export interface EncounterMisc {
+  bossProgress?: LiveBoss[];
   staggerStats?: StaggerStats;
   bossHpLog?: { [key: string]: Array<BossHpLog> };
   partyInfo?: PartyInfo;

@@ -6,6 +6,7 @@ use crate::data::*;
 use crate::database::Repository;
 use crate::database::models::InsertEncounterArgs;
 use crate::database::repository::compute_support_buffs;
+use crate::live::boss_timeline::BossTimelineRecorder;
 use crate::live::entity_tracker::AppliedInspectResult;
 use crate::live::entity_tracker::{Entity, EntityTracker, SkillOptionSnapshot};
 use crate::live::player_stats::{HitCritMetrics, PlayerStats};
@@ -25,8 +26,8 @@ use crate::live::utils::*;
 use crate::live::{DEBUG_DUMP_DAMAGE_STATE_JSON, write_debug_json_dump};
 use crate::models::*;
 use crate::utils::{
-    get_class_from_id, get_player_spec, is_confirmed_player_entity, is_support, is_support_class,
-    normalize_boss_name, normalize_encounter_damage_totals,
+    get_class_from_id, get_player_spec, is_confirmed_player_entity, is_raid_boss, is_support,
+    is_support_class, normalize_boss_name, normalize_encounter_damage_totals,
 };
 use chrono::{DateTime, Utc};
 use hashbrown::{HashMap, HashSet};
@@ -462,6 +463,7 @@ pub struct EncounterState {
     cast_log: HashMap<String, HashMap<u32, Vec<i32>>>,
 
     boss_hp_log: HashMap<String, Vec<BossHpLog>>,
+    pub(super) boss_timeline: BossTimelineRecorder,
 
     pub intermission_start: Option<i64>,
     pub intermission_end: Option<i64>,
@@ -513,6 +515,7 @@ impl EncounterState {
             damage_log: HashMap::new(),
             ndps_damage_log: HashMap::new(),
             boss_hp_log: HashMap::new(),
+            boss_timeline: BossTimelineRecorder::default(),
             cast_log: HashMap::new(),
             intermission_start: None,
             intermission_end: None,
@@ -571,6 +574,7 @@ impl EncounterState {
         self.ndps_damage_log = HashMap::new();
         self.cast_log = HashMap::new();
         self.boss_hp_log = HashMap::new();
+        self.boss_timeline.reset(keep_bosses && !fight_was_active);
         self.intermission_start = None;
         self.intermission_end = None;
         self.party_info = Vec::new();
@@ -935,6 +939,7 @@ impl EncounterState {
     pub fn on_init_env(&mut self, entity: Entity) {
         // if not already saved to db, we save again
         if !self.saved && !self.encounter.current_boss_name.is_empty() {
+            self.boss_timeline.interrupt();
             self.save_to_db(false);
         }
 
@@ -990,6 +995,11 @@ impl EncounterState {
                     }
                 }
             } else {
+                self.boss_timeline.transition(
+                    2,
+                    Utc::now().timestamp_millis(),
+                    self.encounter.fight_start,
+                );
                 self.on_phase_transition(2);
             }
             return false;
@@ -3533,6 +3543,12 @@ impl EncounterState {
         phase_code: i32,
         entity_tracker: &mut EntityTracker,
     ) -> bool {
+        // Timestamp the notification at receipt, even when the startup barrier delays release.
+        self.boss_timeline.transition(
+            phase_code,
+            Utc::now().timestamp_millis(),
+            self.encounter.fight_start,
+        );
         let Some(barrier) = self.startup_barrier.as_mut() else {
             return false;
         };
@@ -3706,6 +3722,15 @@ impl EncounterState {
         else {
             return;
         };
+        // Capture the original target once, before startup buffering and name-based merging.
+        self.boss_timeline.record_damage(
+            dmg_target_entity,
+            dmg_src_entity,
+            entity_tracker,
+            &damage_data,
+            timestamp,
+            self.encounter.fight_start,
+        );
         if self.startup_barrier.is_some() {
             self.enqueue_pending_damage(
                 packet_seq,
@@ -5426,7 +5451,11 @@ impl EncounterState {
         }
 
         if !self.damage_is_valid {
+            self.boss_timeline.invalid();
             warn!("damage decryption is invalid, not saving to db");
+        }
+        if manual {
+            self.boss_timeline.interrupt();
         }
 
         self.refresh_encounter_player_damage_totals();
@@ -5437,6 +5466,17 @@ impl EncounterState {
         let ndps_damage_log = self.ndps_damage_log.clone();
         let cast_log = self.cast_log.clone();
         let boss_hp_log = self.boss_hp_log.clone();
+        // Keep associated targets even if the last hit was on an add.
+        let raid_damage = boss_hp_log.keys().any(|name| {
+            encounter.entities.get(name).is_some_and(|boss| {
+                boss.damage_stats.damage_taken > 0 && is_raid_boss(name, boss.npc_id)
+            })
+        });
+        let boss_timeline = if encounter.fight_start != 0 && raid_damage {
+            self.boss_timeline.take_snapshot()
+        } else {
+            None
+        };
         let raid_clear = self.raid_clear;
         encounter.cleared = raid_clear;
         let party_info = self.party_info.clone();
@@ -5505,6 +5545,7 @@ impl EncounterState {
                     ndps_damage_log,
                     cast_log,
                     boss_hp_log,
+                    boss_timeline,
                     raid_clear,
                     party_info,
                     raid_difficulty,
@@ -5557,7 +5598,14 @@ impl EncounterState {
 
         let local_support_buffs =
             Self::live_snapshot_local_support_buffs(&self.encounter, party_info);
+        // The recorder sees packets before buffered damage reaches the meter totals.
+        let live_ready = self.encounter.fight_start != 0 && !self.startup_barrier_active();
         let misc = EncounterMisc {
+            boss_progress: if live_ready {
+                self.boss_timeline.live_progress()
+            } else {
+                None
+            },
             rdps_valid: Some(self.rdps_valid),
             intermission_start: self.intermission_start,
             intermission_end: self.intermission_end,
@@ -5627,7 +5675,7 @@ impl EncounterState {
             duration: self.encounter.duration,
             difficulty,
             favorite: self.encounter.favorite,
-            cleared: self.encounter.cleared,
+            cleared: live_ready && self.raid_clear,
             boss_only_damage: self.encounter.boss_only_damage,
             sync: self.encounter.sync.clone(),
             region: self.encounter.region.clone(),

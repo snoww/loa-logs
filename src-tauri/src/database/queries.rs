@@ -93,10 +93,11 @@ INSERT INTO encounter
     applied_shield_buffs,
     misc,
     version,
-    boss_hp_log
+    boss_hp_log,
+    boss_timeline
 )
 VALUES
-(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)";
+(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)";
 
 pub const INSERT_ENTITY: &str = r"
 INSERT INTO entity (

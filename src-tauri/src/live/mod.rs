@@ -1,4 +1,5 @@
 mod addon_type;
+mod boss_timeline;
 mod encounter_state;
 mod entity_tracker;
 mod id_tracker;
@@ -21,10 +22,11 @@ mod utils;
 use crate::api::{BanList, HeartBeatApi};
 use crate::database::utils::apply_player_info;
 use crate::live::encounter_state::EncounterState;
-use crate::live::entity_tracker::{EntityTracker, get_current_and_max_hp};
+use crate::live::entity_tracker::{Entity, EntityTracker, get_current_and_max_hp};
 use crate::live::id_tracker::IdTracker;
 use crate::live::manager::{Command, EventManager};
 use crate::live::party_tracker::{PartyTracker, RdpsPartyTrace};
+use crate::live::stat_type::StatType;
 use crate::live::status_tracker::{
     StatusEffectDetails, StatusEffectTargetType, StatusEffectType, StatusTracker,
     get_status_effect_value,
@@ -206,6 +208,7 @@ pub fn start(args: StartArgs) -> Result<()> {
             LiveEvent::Command(Command::Reset) => {
                 party_freeze = false;
                 if state.soft_reset(true) {
+                    state.boss_timeline.interrupt();
                     entity_tracker.retire_fight_inspect_requests();
                 }
                 continue;
@@ -224,6 +227,7 @@ pub fn start(args: StartArgs) -> Result<()> {
                 };
 
                 if state.soft_reset(true) {
+                    state.boss_timeline.interrupt();
                     entity_tracker.retire_fight_inspect_requests();
                 }
                 state.resetting = false;
@@ -376,6 +380,7 @@ pub fn start(args: StartArgs) -> Result<()> {
         let start = Instant::now();
         let handler_start = Instant::now();
         let packet_timestamp = Utc::now().timestamp_millis();
+        let fight_start = state.encounter.fight_start;
         state.encounter.advance_grab_movements(packet_timestamp);
         match packet.header.opcode {
             PKTSkillMoveNotify::OPCODE => {
@@ -441,6 +446,9 @@ pub fn start(args: StartArgs) -> Result<()> {
                     );
                     entity.npc_action = None;
                     entity.active_skill_cast = None;
+                    state
+                        .boss_timeline
+                        .death(pkt.target_id, packet_timestamp, fight_start);
                     state.on_death(entity);
                 }
             }
@@ -664,7 +672,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                         entity.npc_id,
                         max_hp
                     );
-                    state.on_new_npc(entity, hp, max_hp);
+                    on_npc_spawn(
+                        &mut state,
+                        &status_tracker,
+                        entity,
+                        hp,
+                        max_hp,
+                        packet_timestamp,
+                    );
                 }
             }
             PKTNewNpcSummon::OPCODE => {
@@ -681,7 +696,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                     );
                     let source_id = entity.id;
                     let owner_id = entity.owner_id;
-                    state.on_new_npc(entity, hp, max_hp);
+                    on_npc_spawn(
+                        &mut state,
+                        &status_tracker,
+                        entity,
+                        hp,
+                        max_hp,
+                        packet_timestamp,
+                    );
                     state.on_source_owner_resolved(source_id, owner_id, &entity_tracker);
                 }
             }
@@ -840,6 +862,9 @@ pub fn start(args: StartArgs) -> Result<()> {
                         state
                             .encounter
                             .remove_grab_actor(upo.object_id, packet_timestamp);
+                        state
+                            .boss_timeline
+                            .remove(upo.object_id, packet_timestamp, fight_start);
                         let removed_entity = entity_tracker.remove_object(upo.object_id);
                         let removed_player = removed_entity
                             .as_ref()
@@ -879,6 +904,15 @@ pub fn start(args: StartArgs) -> Result<()> {
             PKTSkillCastNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTSkillCastNotify>().unwrap() {
                     let mut entity = entity_tracker.get_source_entity(pkt.source_id);
+                    // Mirror both notifications in the cast log, excluding casts attributed to an owner.
+                    if entity.id == pkt.source_id && entity.entity_type == EntityType::Boss {
+                        state.boss_timeline.cast(
+                            &entity,
+                            pkt.skill_id,
+                            packet_timestamp,
+                            fight_start,
+                        );
+                    }
                     entity_tracker.infer_entity_class_from_skill(&mut entity, pkt.skill_id);
                     let should_buffer_for_startup =
                         state.startup_barrier_active() && entity.entity_type == EntityType::Player;
@@ -920,6 +954,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                         packet_timestamp,
                     );
                     if let Some(entity) = entity_tracker.entities.get_mut(&pkt.source_id) {
+                        if entity.entity_type == EntityType::Boss {
+                            state.boss_timeline.cast(
+                                entity,
+                                pkt.skill_id,
+                                packet_timestamp,
+                                fight_start,
+                            );
+                        }
                         let layer = u32::from(pkt.skill_option_data.layer_index.unwrap_or(0));
                         let stage = pkt.skill_option_data.start_stage_index.unwrap_or(0);
                         let stage_start_time =
@@ -1019,18 +1061,19 @@ pub fn start(args: StartArgs) -> Result<()> {
                 if let Some(pkt) = packet.try_parse::<PKTStatChangeOriginNotify>().unwrap()
                     && let Some(entity) = entity_tracker.entities.get_mut(&pkt.object_id)
                 {
-                    for stat in pkt.stat_pairs_results {
-                        entity.observe_stat(stat.stat_type, stat.value);
-                    }
+                    on_stat_change(
+                        &mut state,
+                        entity,
+                        &pkt.stat_pairs_results,
+                        packet_timestamp,
+                    );
                 }
             }
             PKTStatChangeNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTStatChangeNotify>().unwrap()
                     && let Some(entity) = entity_tracker.entities.get_mut(&pkt.object_id)
                 {
-                    for stat in pkt.stat_pairs {
-                        entity.observe_stat(stat.stat_type, stat.value);
-                    }
+                    on_stat_change(&mut state, entity, &pkt.stat_pairs, packet_timestamp);
                 }
             }
             PKTSkillDamageAbnormalMoveNotify::OPCODE => {
@@ -1069,6 +1112,7 @@ pub fn start(args: StartArgs) -> Result<()> {
                         startup_event_seq += 1;
                         if !decrypted {
                             state.damage_is_valid = false;
+                            state.boss_timeline.invalid();
                             continue;
                         }
                         let target_entity =
@@ -1134,6 +1178,7 @@ pub fn start(args: StartArgs) -> Result<()> {
                         startup_event_seq += 1;
                         if !damage_handler.decrypt_damage_event(&mut event) {
                             state.damage_is_valid = false;
+                            state.boss_timeline.invalid();
                             continue;
                         }
                         let target_entity = entity_tracker.get_or_create_entity(event.target_id);
@@ -1325,6 +1370,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                                 status_effect.target_id
                             };
                         let target = entity_tracker.get_source_entity(target_id);
+                        if target.id == object_id && target.entity_type == EntityType::Boss {
+                            state.boss_timeline.shield_applied(
+                                &target,
+                                &status_effect,
+                                packet_timestamp,
+                                fight_start,
+                            );
+                        }
                         state.on_boss_shield(&target, status_effect.value);
                         state.on_shield_applied(
                             &source,
@@ -1358,6 +1411,13 @@ pub fn start(args: StartArgs) -> Result<()> {
             }
             PKTStatusEffectRemoveNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTStatusEffectRemoveNotify>().unwrap() {
+                    state.boss_timeline.shields_removed(
+                        pkt.object_id,
+                        &pkt.status_effect_instance_ids,
+                        pkt.reason,
+                        packet_timestamp,
+                        fight_start,
+                    );
                     let (is_shield, shields_broken, effects_removed, _left_workshop) =
                         status_tracker.borrow_mut().remove_status_effects(
                             pkt.object_id,
@@ -1498,6 +1558,11 @@ pub fn start(args: StartArgs) -> Result<()> {
             }
             PKTZoneObjectUnpublishNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTZoneObjectUnpublishNotify>().unwrap() {
+                    state.boss_timeline.unpublish_shields(
+                        pkt.object_id,
+                        packet_timestamp,
+                        fight_start,
+                    );
                     state
                         .encounter
                         .remove_grab_actor(pkt.object_id, packet_timestamp);
@@ -1520,6 +1585,16 @@ pub fn start(args: StartArgs) -> Result<()> {
                     if let Some(status_effect) = status_effect
                         && status_effect.status_effect_type == StatusEffectType::Shield
                     {
+                        if let Some(target) = entity_tracker.entities.get(&pkt.object_id)
+                            && target.entity_type == EntityType::Boss
+                        {
+                            state.boss_timeline.shield_balance(
+                                target,
+                                &status_effect,
+                                packet_timestamp,
+                                fight_start,
+                            );
+                        }
                         let change = old_value.saturating_sub(status_effect.value);
                         on_shield_change(
                             &mut entity_tracker,
@@ -1750,6 +1825,49 @@ fn update_party(
             names
         })
         .collect()
+}
+
+fn on_stat_change(state: &mut EncounterState, entity: &mut Entity, stats: &[StatPair], now: i64) {
+    for stat in stats {
+        entity.observe_stat(stat.stat_type, stat.value);
+    }
+    if entity.entity_type == EntityType::Boss {
+        // Notifications are partial. Missing HP must not be interpreted as zero.
+        let mut hp = None;
+        let mut max_hp = None;
+        for stat in stats {
+            if stat.stat_type == StatType::HP as u8 {
+                hp = Some(stat.value);
+            } else if stat.stat_type == StatType::MAX_HP as u8 {
+                max_hp = Some(stat.value);
+            }
+        }
+        if hp.is_some() || max_hp.is_some() {
+            state
+                .boss_timeline
+                .stat_change(entity, hp, max_hp, now, state.encounter.fight_start);
+        }
+    }
+}
+
+fn on_npc_spawn(
+    state: &mut EncounterState,
+    status_tracker: &RefCell<StatusTracker>,
+    entity: Entity,
+    hp: i64,
+    max_hp: i64,
+    now: i64,
+) {
+    let start = state.encounter.fight_start;
+    state.boss_timeline.spawn(&entity, hp, max_hp, now, start);
+    if entity.entity_type == EntityType::Boss {
+        for effect in status_tracker.borrow().local_shields(entity.id) {
+            state
+                .boss_timeline
+                .shield_balance(&entity, effect, now, start);
+        }
+    }
+    state.on_new_npc(entity, hp, max_hp);
 }
 
 fn on_shield_change(

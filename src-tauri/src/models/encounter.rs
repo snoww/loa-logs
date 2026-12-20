@@ -392,6 +392,8 @@ pub struct IdentityGeneric {
 #[serde(rename_all = "camelCase", default)]
 #[serde_as]
 pub struct EncounterMisc {
+    #[serde(skip_deserializing, skip_serializing_if = "Option::is_none")]
+    pub boss_progress: Option<Vec<crate::models::LiveBoss>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub boss_hp_log: Option<HashMap<String, Vec<BossHpLog>>>,
     #[serde(skip_serializing_if = "Option::is_none")]

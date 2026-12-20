@@ -50,6 +50,8 @@ impl<'a> Migrator<'a> {
 
         migration_boss_hp(&tx)?;
 
+        migration_boss_timeline(&tx)?;
+
         migration_rdps(&tx)?;
 
         migration_statistics_indexes(&tx)?;
@@ -380,4 +382,39 @@ pub fn migration_boss_hp(tx: &Transaction) -> Result<(), rusqlite::Error> {
     }
 
     stmt.finalize()
+}
+
+pub fn migration_boss_timeline(tx: &Transaction) -> Result<(), rusqlite::Error> {
+    let mut stmt = tx.prepare("SELECT 1 FROM pragma_table_info(?) WHERE name=?")?;
+    if !stmt.exists(["encounter", "boss_timeline"])? {
+        info!("adding boss timeline column");
+        tx.execute("ALTER TABLE encounter ADD COLUMN boss_timeline BLOB", [])?;
+    }
+    stmt.finalize()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn boss_timeline_migration_keeps_existing_encounters_without_a_recording() {
+        let mut connection = rusqlite::Connection::open_in_memory().unwrap();
+        let tx = connection.transaction().unwrap();
+        tx.execute_batch(
+            "CREATE TABLE encounter (id INTEGER PRIMARY KEY);
+             INSERT INTO encounter (id) VALUES (1);",
+        )
+        .unwrap();
+        migration_boss_timeline(&tx).unwrap();
+        migration_boss_timeline(&tx).unwrap();
+        let timeline: Option<Vec<u8>> = tx
+            .query_row(
+                "SELECT boss_timeline FROM encounter WHERE id = 1",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(timeline.is_none());
+    }
 }

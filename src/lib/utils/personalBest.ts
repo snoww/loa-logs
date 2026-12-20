@@ -1,6 +1,7 @@
 import { encounterMap, raidGates } from "#lib/constants/encounters.ts";
 import { resolveLocalPlayerRole, supportBuffPerformance } from "#lib/constants/support.ts";
 import type { Entity, PersonalBest, SupportBuffSummary } from "#lib/types.ts";
+import type { PersonalBestMatch } from "#lib/utils/personalBestMatcher.ts";
 
 export const UNICODE_MINUS = "\u2212";
 const DPS_CURVE_STEP_SECONDS = 5;
@@ -25,15 +26,10 @@ export interface GateMatch {
 export interface PersonalBestCacheKeyInput {
   localPlayer: string;
   gateKey: string;
+  bossNpcId: number;
   difficulty: string;
   isSupport: boolean;
   bossOnlyDamage: boolean;
-}
-
-export interface BossHpSample {
-  time: number;
-  hp: number;
-  p: number;
 }
 
 export interface DpsPersonalBestComparison {
@@ -43,7 +39,7 @@ export interface DpsPersonalBestComparison {
   pbDps: number;
   deltaDps: number;
   deltaPercent: number;
-  bossHpPercent: number;
+  match: PersonalBestMatch | null;
   logId: number;
   fightStart: number;
 }
@@ -72,8 +68,8 @@ export function normalizeBossName(bossName: string): string {
     case "Untrue Crimson Yoho":
     case "Despicable Skolakia":
       return "Behemoth, the Storm Commander";
-    case "Krathoios's Tail":
-      return "Krathoios";
+    case "Krathios's Tail":
+      return "Krathios";
     default:
       return bossName;
   }
@@ -106,10 +102,11 @@ export function resolveGateMatch(bossName: string, bossMaxHp?: number): GateMatc
   }
 
   const baseBosses = gate && gateBossesByGate[gate] ? gateBossesByGate[gate] : [];
-  const bosses = Array.from(new Set([...baseBosses, normalized, bossName])).sort();
+  const bosses = new Set([...baseBosses, normalized, bossName]);
+  if (normalized === "Krathios") bosses.add("Krathios's Tail");
   const match: GateMatch = {
     gateKey: gate && gateBossesByGate[gate] ? gate : normalized,
-    bosses
+    bosses: Array.from(bosses).sort()
   };
   if (bossMaxHpMin !== undefined) {
     match.bossMaxHpMin = bossMaxHpMin;
@@ -121,7 +118,9 @@ export function resolveGateMatch(bossName: string, bossMaxHp?: number): GateMatc
 }
 
 export function buildPersonalBestCacheKey(input: PersonalBestCacheKeyInput): string {
-  return JSON.stringify([input.localPlayer, input.gateKey, input.difficulty, input.isSupport, input.bossOnlyDamage]);
+  const { localPlayer, gateKey, bossNpcId, difficulty, isSupport, bossOnlyDamage } = input;
+  const npcId = gateBossesByGate[gateKey] ? 0 : bossNpcId;
+  return JSON.stringify([localPlayer, gateKey, npcId, difficulty, isSupport, bossOnlyDamage]);
 }
 
 export interface PersonalBestLookupRequest<TCriteria> {
@@ -210,32 +209,6 @@ export function getActiveFightDurationMs(
   return Math.max(durationMs - pausedMs, 0);
 }
 
-export function findBossHpTime(bossHpLog: ReadonlyArray<BossHpSample>, targetHpRatio: number): number | null {
-  if (bossHpLog.length === 0 || !Number.isFinite(targetHpRatio)) {
-    return null;
-  }
-  if (targetHpRatio === bossHpLog[0].p) {
-    return bossHpLog[0].time;
-  }
-  // At pull start (t = 0), the first logged sample is recorded after the opening hit
-  // so its p is slightly below 1.0 even though the boss started at 100% HP at t = 0.
-  if (bossHpLog[0].time === 0 && targetHpRatio > bossHpLog[0].p && targetHpRatio <= 1) {
-    return 0;
-  }
-  for (let i = 0; i < bossHpLog.length - 1; i++) {
-    const a = bossHpLog[i];
-    const b = bossHpLog[i + 1];
-    if (a.p >= targetHpRatio && b.p <= targetHpRatio) {
-      if (a.p === b.p) {
-        return a.time;
-      }
-      const frac = (a.p - targetHpRatio) / (a.p - b.p);
-      return a.time + frac * (b.time - a.time);
-    }
-  }
-  return null;
-}
-
 export function interpolateCurveAtTime(
   curve: ReadonlyArray<number>,
   timeSeconds: number,
@@ -288,7 +261,8 @@ export function evaluatePersonalBest(input: {
   intermissionStart?: number;
   intermissionEnd?: number;
   rdpsValid?: boolean;
-  currentBoss: Pick<Entity, "name" | "currentHp" | "maxHp" | "currentShield" | "isDead"> | null;
+  match: PersonalBestMatch | null;
+  cleared: boolean;
   localSupportBuffs?: SupportBuffSummary | null;
 }): PersonalBestComparison | null {
   const {
@@ -301,7 +275,8 @@ export function evaluatePersonalBest(input: {
     intermissionStart,
     intermissionEnd,
     rdpsValid,
-    currentBoss,
+    match,
+    cleared,
     localSupportBuffs
   } = input;
 
@@ -336,33 +311,24 @@ export function evaluatePersonalBest(input: {
     return null;
   }
 
-  const activeDurationMs = getActiveFightDurationMs(durationMs, fightStart, intermissionStart, intermissionEnd);
-  if (activeDurationMs <= 0 || !currentBoss || currentBoss.maxHp <= 0) {
-    return null;
+  const damage = useNdps ? baseDamage : damageDealt;
+  let liveDps: number;
+  let pbDps: number;
+  if (cleared) {
+    if (!pb.finalDps || pb.finalDps <= 0 || durationMs <= 0) return null;
+    // Match saved ranking, which subtracts completed intermissions and divides by whole seconds.
+    const pause = intermissionStart != null && intermissionEnd != null ? intermissionEnd - intermissionStart : 0;
+    liveDps = Math.trunc(damage / Math.max(1, Math.floor((durationMs - pause) / 1000)));
+    pbDps = pb.finalDps;
+  } else {
+    const activeDurationMs = getActiveFightDurationMs(durationMs, fightStart, intermissionStart, intermissionEnd);
+    const curve = useNdps ? pb.ndpsAverage : pb.dpsAverage;
+    if (!match || !curve || activeDurationMs <= 0) return null;
+    const value = interpolateCurveAtTime(curve, match.timeSeconds, DPS_CURVE_STEP_SECONDS, pb.curveEndSeconds);
+    if (value === null || value <= 0) return null;
+    liveDps = Math.round(damage / (activeDurationMs / 1000));
+    pbDps = value;
   }
-
-  const curve = useNdps ? pb.ndpsAverage : pb.dpsAverage;
-  if (!curve || curve.length === 0) {
-    return null;
-  }
-  const bossHpLog = pb.bossHpLog?.[currentBoss.name];
-  if (!bossHpLog || bossHpLog.length === 0) {
-    return null;
-  }
-
-  const effectiveHp =
-    currentBoss.isDead || currentBoss.currentHp < 0 ? 0 : currentBoss.currentHp + (currentBoss.currentShield ?? 0);
-  const liveHpRatio = effectiveHp / currentBoss.maxHp;
-  const pbTime = findBossHpTime(bossHpLog, liveHpRatio);
-  if (pbTime === null) {
-    return null;
-  }
-  const pbDps = interpolateCurveAtTime(curve, pbTime, DPS_CURVE_STEP_SECONDS, pb.curveEndSeconds);
-  if (pbDps === null || pbDps <= 0) {
-    return null;
-  }
-
-  const liveDps = Math.round((useNdps ? baseDamage : damageDealt) / (activeDurationMs / 1000));
   const deltaDps = liveDps - pbDps;
   const deltaPercent = (deltaDps / pbDps) * 100;
 
@@ -373,7 +339,7 @@ export function evaluatePersonalBest(input: {
     pbDps,
     deltaDps,
     deltaPercent,
-    bossHpPercent: liveHpRatio * 100,
+    match: cleared ? null : match,
     logId: pb.id,
     fightStart: pb.fightStart
   };

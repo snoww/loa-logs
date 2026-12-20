@@ -566,6 +566,14 @@ impl StatusTracker {
         applied
     }
 
+    pub(super) fn local_shields(&self, id: u64) -> impl Iterator<Item = &StatusEffectDetails> {
+        self.local_status_effect_registry
+            .get(&id)
+            .into_iter()
+            .flat_map(|effects| effects.values())
+            .filter(|effect| effect.status_effect_type == StatusEffectType::Shield)
+    }
+
     /// The live entry for an instance on one of `target_ids`, if tracked.
     pub fn tracked_status_effect(
         &self,
