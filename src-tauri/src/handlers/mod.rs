@@ -13,7 +13,7 @@ use crate::database::{Database, Repository};
 use crate::models::*;
 use crate::settings::{Settings, SettingsManager};
 use crate::shell::ShellManager;
-use crate::ui::{AppHandleExtensions, ensure_meter_window};
+use crate::ui::{AppHandleExtensions, ensure_meter_window, layer_shell};
 
 mod error;
 mod models;
@@ -46,6 +46,9 @@ pub fn generate_handlers() -> Box<dyn Fn(Invoke) -> bool + Send + Sync> {
         enable_aot,
         disable_aot,
         set_clickthrough,
+        is_mini_overlay_active,
+        #[cfg(target_os = "linux")]
+        configure_mini_overlay,
         optimize_database,
         check_start_on_boot,
         set_start_on_boot,
@@ -494,6 +497,30 @@ pub fn disable_aot(app_handle: AppHandle) -> Result<()> {
 pub fn set_clickthrough(app_handle: AppHandle, set: bool) -> Result<()> {
     if let Some(meter_window) = app_handle.get_meter_window() {
         meter_window.set_ignore_cursor_events(set)?;
+    }
+
+    Ok(())
+}
+
+#[command]
+pub fn is_mini_overlay_active() -> bool {
+    layer_shell::is_active()
+}
+
+#[cfg(target_os = "linux")]
+#[command]
+pub fn configure_mini_overlay(
+    window: tauri::WebviewWindow,
+    edit: bool,
+    geometry: layer_shell::OverlayGeometry,
+) -> Result<()> {
+    if window.label() == METER_MINI_WINDOW_LABEL && layer_shell::is_active() {
+        let mini = window.clone();
+        window.run_on_main_thread(move || {
+            if let Ok(w) = mini.gtk_window() {
+                layer_shell::set_input_region(&w, edit.then_some(geometry));
+            }
+        })?;
     }
 
     Ok(())

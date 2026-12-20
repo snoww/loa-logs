@@ -3,7 +3,7 @@ use std::str::FromStr;
 use anyhow::Result;
 use log::*;
 use tauri::{
-    AppHandle, Manager, Window, WindowEvent,
+    AppHandle, Emitter, Manager, Window, WindowEvent,
     menu::MenuEvent,
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconEvent},
 };
@@ -96,9 +96,14 @@ pub fn on_menu_event_inner(app_handle: &AppHandle, event: MenuEvent) -> Result<(
 
             if settings.general.mini {
                 if let Some(mini) = app_handle.get_mini_window() {
-                    mini.set_size(DEFAULT_MINI_METER_WINDOW_SIZE)?;
-                    mini.set_position(WINDOW_POSITION)?;
-                    mini.restore_and_focus();
+                    if super::layer_shell::is_active() {
+                        mini.emit_to(METER_MINI_WINDOW_LABEL, "reset-mini-overlay", ())?;
+                        mini.show()?;
+                    } else {
+                        mini.set_size(DEFAULT_MINI_METER_WINDOW_SIZE)?;
+                        mini.set_position(WINDOW_POSITION)?;
+                        mini.restore_and_focus();
+                    }
                 }
 
                 return Ok(());
