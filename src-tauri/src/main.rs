@@ -57,7 +57,23 @@ async fn main() -> Result<()> {
     let handle = Handle::current();
     async_runtime::set(handle);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // Initialize the hidden mini window on the GTK thread before window-state restores it.
+    #[cfg(target_os = "linux")]
+    let builder = if settings_manager
+        .read()?
+        .is_some_and(|s| s.general.mini_overlay)
+    {
+        builder.plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("mini-overlay")
+                .on_window_ready(ui::layer_shell::init_mini_overlay)
+                .build(),
+        )
+    } else {
+        builder
+    };
+
+    builder
         .manage(ui::encounter_updates::EncounterUpdates::default())
         .manage(auto_launch_manager)
         .manage(context)

@@ -1,17 +1,15 @@
 <script lang="ts">
-  import { LogicalSize } from "@tauri-apps/api/dpi";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { onMount, tick } from "svelte";
 
-  import { configureMiniOverlay, isMiniOverlayActive } from "#lib/api.ts";
-  import type { OverlayGeometry } from "#lib/settings.ts";
+  import { configureMiniOverlay, isMiniOverlayActive, writeLog } from "#lib/api.ts";
+  import { defaultSettings, type OverlayGeometry } from "#lib/settings.ts";
   import { settings } from "#lib/stores.svelte.ts";
   import { setup } from "#lib/utils/setup.ts";
 
   let { children }: { children?: import("svelte").Snippet } = $props();
 
-  // minimum width at the "Normal" UI scale (16px root font), scaled like the rem-sized content
-  const BASE_MIN_WIDTH = 1280;
+  const defaultGeometry = defaultSettings.general.miniOverlayGeometry;
 
   // whether this window is a wayland layer-shell overlay, null until known
   let overlay = $state<boolean | null>(null);
@@ -22,13 +20,14 @@
   let rootFontPx = $state(16);
   let contentHeight = $state(0);
 
-  let minWidth = $derived((BASE_MIN_WIDTH * rootFontPx) / 16);
+  // Scale the default width with the rem-sized content.
+  let minWidth = $derived((defaultGeometry.width * rootFontPx) / 16);
   // + the edit mode border
   let minHeight = $derived(contentHeight + 4);
 
-  const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(value, max));
+  const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(value, min));
 
-  // keep the box on screen (e.g. saved on a larger monitor) and at least its minimum size
+  // Keep the resize handle on screen even when the scaled minimum exceeds the viewport.
   function fit({ x, y, width, height }: OverlayGeometry): OverlayGeometry {
     width = clamp(width, minWidth, viewportWidth);
     height = clamp(height, minHeight, viewportHeight);
@@ -50,21 +49,28 @@
     const edit = settings.app.general.miniEdit;
     if (overlay) {
       // only the meter box takes input while editing, everything clicks through otherwise
-      configureMiniOverlay(edit, placed);
+      configureMiniOverlay(edit, placed).catch((err) => writeLog(`could not configure mini overlay: ${err}`));
     } else if (overlay === false) {
       getCurrentWebviewWindow().setIgnoreCursorEvents(!edit);
     }
   });
 
   $effect(() => {
+    if (!overlay) return;
     void settings.app.general.scale;
     // after ThemeProvider applied the new scale
     tick().then(() => (rootFontPx = parseFloat(getComputedStyle(document.documentElement).fontSize)));
   });
 
   $effect(() => {
-    // the overlay covers the whole output, its meter box is kept at the minimum by fit()
-    if (overlay === false) getCurrentWebviewWindow().setMinSize(new LogicalSize(minWidth, minHeight));
+    if (!overlay) return;
+    const unlisten = getCurrentWebviewWindow().listen("reset-mini-overlay", () => {
+      draft = null;
+      settings.app.general.miniOverlayGeometry = { ...defaultGeometry };
+    });
+    return () => {
+      unlisten.then((stop) => stop());
+    };
   });
 
   // the compositor places layer-shell surfaces, so the box is moved/resized inside the overlay
@@ -105,9 +111,13 @@
       ? 'rounded border-2 border-red-500 '
       : ''}"
   >
-    <div class="flex shrink-0 flex-col gap-2" bind:offsetHeight={contentHeight}>
+    {#if overlay}
+      <div class="flex shrink-0 flex-col gap-2" bind:offsetHeight={contentHeight}>
+        {@render children?.()}
+      </div>
+    {:else}
       {@render children?.()}
-    </div>
+    {/if}
   </div>
 {/snippet}
 

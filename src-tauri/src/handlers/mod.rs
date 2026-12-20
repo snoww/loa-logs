@@ -2,7 +2,7 @@ use anyhow::Context;
 use error::*;
 use log::*;
 use tauri::ipc::Invoke;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow, command, generate_handler};
+use tauri::{AppHandle, Emitter, Manager, State, command, generate_handler};
 use tauri_plugin_updater::UpdaterExt;
 use window_vibrancy::{apply_blur, clear_blur};
 
@@ -13,8 +13,7 @@ use crate::database::{Database, Repository};
 use crate::models::*;
 use crate::settings::{Settings, SettingsManager};
 use crate::shell::ShellManager;
-use crate::ui::layer_shell::{self, OverlayGeometry};
-use crate::ui::{AppHandleExtensions, ensure_meter_window};
+use crate::ui::{AppHandleExtensions, ensure_meter_window, layer_shell};
 
 mod error;
 mod models;
@@ -48,6 +47,7 @@ pub fn generate_handlers() -> Box<dyn Fn(Invoke) -> bool + Send + Sync> {
         disable_aot,
         set_clickthrough,
         is_mini_overlay_active,
+        #[cfg(target_os = "linux")]
         configure_mini_overlay,
         optimize_database,
         check_start_on_boot,
@@ -507,13 +507,21 @@ pub fn is_mini_overlay_active() -> bool {
     layer_shell::is_active()
 }
 
+#[cfg(target_os = "linux")]
 #[command]
 pub fn configure_mini_overlay(
-    window: WebviewWindow,
+    window: tauri::WebviewWindow,
     edit: bool,
-    geometry: OverlayGeometry,
+    geometry: layer_shell::OverlayGeometry,
 ) -> Result<()> {
-    layer_shell::configure_mini_overlay(&window, edit, geometry)?;
+    if window.label() == METER_MINI_WINDOW_LABEL && layer_shell::is_active() {
+        let mini = window.clone();
+        window.run_on_main_thread(move || {
+            if let Ok(w) = mini.gtk_window() {
+                layer_shell::set_input_region(&w, edit.then_some(geometry));
+            }
+        })?;
+    }
 
     Ok(())
 }
