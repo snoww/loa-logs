@@ -17,6 +17,15 @@
   font-size: 0.9em;
 }
 
+/* Shrink the hover target without breaking inherited sort and row underlines. */
+.compact-table :is(th, td) > [data-melt-tooltip-trigger] {
+  width: fit-content;
+}
+
+.compact-table :is(th:not(:first-child), td.text-center) > [data-melt-tooltip-trigger] {
+  margin-inline: auto;
+}
+
 .compact-table tbody tr {
   position: relative;
   height: 1.75em;

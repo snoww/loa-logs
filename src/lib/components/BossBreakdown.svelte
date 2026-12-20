@@ -16,6 +16,7 @@
   }
 
   let { enc, boss, handleRightClick }: Props = $props();
+  const compact = $derived(enc.compactMeter);
   let entityState = new EntityState(boss, enc);
   $effect(() => {
     entityState.entity = boss;
@@ -23,32 +24,34 @@
   });
 </script>
 
-<table class="relative isolate w-full table-fixed">
+<table class="relative isolate w-full table-fixed {compact ? 'compact-table min-w-[22.5em]' : ''}">
   <thead class="sticky top-0 z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
     <tr class="bg-neutral-900 tracking-tighter">
-      <th class="w-7 px-2 font-normal">
+      <th class="px-2 font-normal {compact ? 'w-full text-left' : 'w-7'}">
         <Back {handleRightClick} />
       </th>
-      <th class="w-14 px-2 text-left font-normal"></th>
-      <th class="w-full"></th>
-      <th class="w-12 font-normal">
+      {#if !compact}
+        <th class="w-14 px-2 text-left font-normal"></th>
+        <th class="w-full"></th>
+      {/if}
+      <th class="font-normal {compact ? 'w-[4.4em]' : 'w-12'}">
         <QuickTooltip tooltip="Damage Dealt">DMG</QuickTooltip>
       </th>
-      <th class="w-12 font-normal">
+      <th class="font-normal {compact ? 'w-[4.4em]' : 'w-12'}">
         <QuickTooltip tooltip="Damage per second">DPS</QuickTooltip>
       </th>
-      <th class="w-10 font-normal">
+      <th class="font-normal {compact ? 'w-[4em]' : 'w-10'}">
         <QuickTooltip tooltip="Damage Percentage">D%</QuickTooltip>
       </th>
-      <th class="w-10 font-normal">
+      <th class="font-normal {compact ? 'w-[3.2em]' : 'w-10'}">
         <QuickTooltip tooltip="Total Casts">Casts</QuickTooltip>
       </th>
-      <th class="w-10 font-normal">
+      <th class="font-normal {compact ? 'w-[3.2em]' : 'w-10'}">
         <QuickTooltip tooltip="Casts per minute">CPM</QuickTooltip>
       </th>
     </tr>
   </thead>
-  <tbody oncontextmenu={handleRightClick} class="relative z-10 text-neutral-200">
+  <tbody oncontextmenu={handleRightClick} class="relative z-10" class:text-neutral-200={!compact}>
     {#if boss}
       {#each entityState.skills as skill, i (skill.id)}
         <tr

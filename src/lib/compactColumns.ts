@@ -1,5 +1,5 @@
-export const minCompactColumns = 4;
-export const maxCompactColumns = 6;
+export const minCompactColumns = 5;
+export const maxCompactColumns = 7;
 
 type Column = {
   label: string;
@@ -20,6 +20,7 @@ export function compactColumns(byDamage: boolean) {
     unbuffedDamage: { label: "uDMG", tip: "Damage without support buffs", format: "classic", longAmount: true },
     ndmg: { label: "nDMG", tip: "Neutral damage", format: "classic", longAmount: true },
     rdmg: { label: "rDMG", tip: "Raid damage", format: "classic", longAmount: true },
+    dps: { label: "DPS", tip: "Damage per second", format: "dps" },
     ndps: { label: "nDPS", tip: "Neutral damage per second", format: "dps" },
     rdps: { label: "rDPS", tip: "Raid damage per second", format: "dps" },
     unbuffedDps: { label: "uDPS", tip: "DPS without support buffs", format: "classic" },

@@ -31,7 +31,7 @@
   --color-meter-surface: var(--surface);
   --color-meter-panel: var(--panel);
   --color-meter-text: var(--text);
-  --color-meter-accent: var(--gold);
+  --color-meter-accent: var(--accent-300);
   --color-meter-muted: var(--muted);
   --color-meter-faint: var(--faint);
   --color-meter-row: var(--row-text);

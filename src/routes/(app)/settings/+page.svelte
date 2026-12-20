@@ -38,18 +38,20 @@
   function setCompactColumn(index: number, column: CompactColumn | "") {
     if (!column) {
       columns.splice(index, 1);
-      return;
-    }
-    if (index === columns.length) {
+    } else if (index === columns.length) {
       const order = Object.keys(compactOptions);
       const position = order.indexOf(column);
       const next = columns.findIndex((key) => order.indexOf(key) > position);
       columns.splice(next === -1 ? index : next, 0, column);
-      return;
+    } else {
+      const previous = columns.indexOf(column);
+      if (previous !== -1) columns[previous] = columns[index];
+      columns[index] = column;
     }
-    const previous = columns.indexOf(column);
-    if (previous !== -1) columns[previous] = columns[index];
-    columns[index] = column;
+    const highlight = settings.app.meter.compactHighlightColumn;
+    if (highlight && !columns.includes(highlight)) {
+      settings.app.meter.compactHighlightColumn = "dps";
+    }
   }
 
   let minDuration = writable([settings.app.logs.minEncounterDuration]);
@@ -750,25 +752,37 @@
           </div>
           {#if settings.app.meter.layout === "compact"}
             <div class="flex flex-wrap items-center gap-1 pt-1 text-xs">
-              <span>DPS</span>
               {#each { length: maxCompactColumns } as _, index (index)}
                 <select
-                  aria-label={`Damage dealer stat ${index + 1} after DPS`}
+                  aria-label={`Damage dealer stat ${index + 1}`}
                   value={columns[index] ?? ""}
                   disabled={index > columns.length}
                   onchange={(event) => setCompactColumn(index, event.currentTarget.value as CompactColumn | "")}
                   class="w-20 rounded-sm border-neutral-600 bg-neutral-700 py-1 pr-6 pl-1 text-xs focus:ring-accent-500 disabled:opacity-50"
                 >
-                  {#if !columns[index] || columns.length > minCompactColumns}
+                  {#if !columns[index] || (columns[index] !== "dps" && columns.length > minCompactColumns)}
                     <option value="">Off</option>
                   {/if}
                   {#each Object.entries(compactOptions) as [value, option] (value)}
-                    <option {value} disabled={!columns[index] && columns.includes(value as CompactColumn)}>
+                    {@const visible = columns.includes(value as CompactColumn)}
+                    <option {value} disabled={columns[index] === "dps" ? !visible : !columns[index] && visible}>
                       {option.label}
                     </option>
                   {/each}
                 </select>
               {/each}
+              <label class="flex items-center gap-1.5 whitespace-nowrap sm:ml-2">
+                Highlight column
+                <select
+                  bind:value={settings.app.meter.compactHighlightColumn}
+                  class="w-20 rounded-sm border-neutral-600 bg-neutral-700 py-1 pr-6 pl-1 text-xs focus:ring-accent-500"
+                >
+                  <option value={null}>None</option>
+                  {#each columns as column (column)}
+                    <option value={column}>{compactOptions[column].label}</option>
+                  {/each}
+                </select>
+              </label>
             </div>
           {/if}
         </fieldset>

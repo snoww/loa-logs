@@ -14,6 +14,8 @@
   import { isSupportSpec, LOA_BIBLE_URL, normalizeIlvl } from "#lib/utils.ts";
   import { getArkGridOrderNames } from "#lib/utils/arkGrid.ts";
 
+  import { playerName } from "./ClassTooltip.svelte";
+
   const { state }: { state: EntityState } = $props();
 
   let arkPassiveSpec = $derived.by(() => {
@@ -196,7 +198,11 @@
 {#snippet tooltip()}
   <div class="flex flex-col">
     <div class="flex items-center gap-1">
-      <p>{state.name}</p>
+      {#if state.encounter.compactMeter}
+        {@render playerName(state)}
+      {:else}
+        <p>{state.name}</p>
+      {/if}
       {#if state.entity.loadoutHash && !state.encounter.compactMeter}
         <button
           class="text-xs text-neutral-300 underline"

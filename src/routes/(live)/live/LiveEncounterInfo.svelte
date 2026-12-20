@@ -57,7 +57,31 @@
   const showReset = $derived(!compact && showThree.current);
   const showPause = $derived(!compact && showFour.current);
   const compactButton = $derived(compact ? "grid h-[min(1.5rem,22px)] w-[20px] place-items-center" : "");
+
+  function saveEncounter() {
+    if (enc.encounter) saveRequest();
+  }
 </script>
+
+{#snippet menuItem(label: string, Icon: typeof IconUndo, action: () => void)}
+  <button
+    use:melt={$item}
+    class="group flex items-center gap-2 {compact
+      ? 'h-[2em] w-full shrink-0 px-[.65em] outline-hidden focus:bg-meter-hover focus:text-meter-accent'
+      : 'justify-between'}"
+    onclick={action}
+  >
+    <p class={compact ? "" : "group-hover:text-accent-500/80"}>{label}</p>
+    <Icon
+      class={[
+        compact ? "order-first size-[1.15em] shrink-0" : "size-5 group-hover:text-accent-500/80",
+        compact && Icon !== IconPlay && "text-meter-muted group-focus:text-meter-accent",
+        Icon === IconPause && "opacity-80",
+        Icon === IconPlay && (compact ? "animate-pulse text-meter-accent" : "animate-pulse text-accent-500/80")
+      ]}
+    />
+  </button>
+{/snippet}
 
 {#snippet dataInfo(name: string, tooltip: string, data: string, dataTooltip: string)}
   <div class="flex items-center gap-1 tracking-tighter text-neutral-400" data-tauri-drag-region>
@@ -182,11 +206,22 @@
         {/if}
 
         <!-- dropdown menu trigger -->
-        <button use:melt={$trigger} class={compactButton} aria-label="Meter menu">
+        <button
+          use:melt={$trigger}
+          class={[
+            compactButton,
+            compact &&
+              "rounded-[2px] text-meter-muted hover:bg-meter-hover hover:text-meter-accent focus-visible:outline-meter-accent aria-expanded:bg-meter-hover aria-expanded:text-meter-accent"
+          ]}
+          aria-label="Meter menu"
+        >
           <IconChevronDown
-            class="size-5 transform transition-all duration-300 hover:text-accent-500/80 {$open
-              ? '-rotate-180 text-accent-500/80'
-              : ''}"
+            class={[
+              "size-5 transform transition-all duration-300",
+              $open && "-rotate-180",
+              !compact && "hover:text-accent-500/80",
+              !compact && $open && "text-accent-500/80"
+            ]}
           />
         </button>
 
@@ -205,76 +240,38 @@
 {#if $open}
   <div
     use:melt={$menu}
-    class:z-60={compact}
-    class="noscroll flex flex-col gap-0.5 rounded-md bg-neutral-800/80 p-1 px-2 text-sm shadow-lg drop-shadow-lg backdrop-blur-xl {compact
-      ? 'max-h-[calc(100vh-1.5rem-16px)] overflow-y-auto'
-      : !minHeight.current
-        ? 'max-h-20 overflow-y-scroll'
-        : ''} {settings.app.general.accentColor} text-neutral-300"
+    class={[
+      "noscroll flex flex-col",
+      compact
+        ? "compact-meter-menu z-60 max-h-[calc(100vh-1.5rem-16px)] min-w-[11em] overflow-y-auto rounded-[2px] border border-meter-tooltip-border bg-meter-tooltip p-[3px] text-[clamp(11px,.75rem,14px)] font-medium text-meter-text shadow-[0_3px_12px_#0008]"
+        : "gap-0.5 rounded-md bg-neutral-800/80 p-1 px-2 text-sm text-neutral-300 shadow-lg drop-shadow-lg backdrop-blur-xl",
+      !compact && !minHeight.current && "max-h-20 overflow-y-scroll",
+      !compact && settings.app.general.accentColor
+    ]}
     transition:fly={{ duration: 150, y: -10 }}
   >
     {#if !showRecent}
-      <button
-        use:melt={$item}
-        class="group flex items-center justify-between gap-2"
-        onclick={() => openMostRecentEncounter()}
-      >
-        <p class="group-hover:text-accent-500/80">Recent</p>
-        <IconUndo class="size-5 group-hover:text-accent-500/80" />
-      </button>
+      {@render menuItem("Recent", IconUndo, openMostRecentEncounter)}
     {/if}
     {#if !showScreenshot}
-      <button
-        use:melt={$item}
-        class="group flex items-center justify-between gap-2"
-        onclick={() => takeScreenshot(screenshotDiv)}
-      >
-        <p class="group-hover:text-accent-500/80">Screenshot</p>
-        <IconCamera class="size-5 group-hover:text-accent-500/80" />
-      </button>
+      {@render menuItem("Screenshot", IconCamera, () => takeScreenshot(screenshotDiv))}
     {/if}
     {#if !showReset}
-      <button use:melt={$item} class="group flex items-center justify-between gap-2" onclick={() => resetRequest()}>
-        <p class="group-hover:text-accent-500/80">Reset</p>
-        <IconRefresh class="size-5 group-hover:text-accent-500/80" />
-      </button>
+      {@render menuItem("Reset", IconRefresh, resetRequest)}
     {/if}
     {#if !showPause}
-      <button use:melt={$item} class="group flex items-center justify-between gap-2" onclick={() => toggleMeterPause()}>
-        <p class="group-hover:text-accent-500/80">{misc.paused ? "Resume" : "Pause"}</p>
-        {#if misc.paused}
-          <IconPlay class="size-5 animate-pulse text-accent-500/80 group-hover:text-accent-500/80" />
-        {:else}
-          <IconPause class="size-5 opacity-80 group-hover:text-accent-500/80" />
-        {/if}
-      </button>
+      {@render menuItem(misc.paused ? "Resume" : "Pause", misc.paused ? IconPlay : IconPause, toggleMeterPause)}
     {/if}
-    <button
-      use:melt={$item}
-      class="group flex items-center justify-between gap-2"
-      onclick={() => {
-        if (enc.encounter) {
-          saveRequest();
-        }
-      }}
-    >
-      <p class="group-hover:text-accent-500/80">Save</p>
-      <IconSave class="size-5 group-hover:text-accent-500/80" />
-    </button>
+    {@render menuItem("Save", IconSave, saveEncounter)}
     <QuickTooltip tooltip="click icon in system tray to disable" delay={300}>
-      <button
-        use:melt={$item}
-        class="group flex items-center justify-between gap-2"
-        onclick={() => appWindow.setIgnoreCursorEvents(true)}
-      >
-        <p class="group-hover:text-accent-500/80">Clickthrough</p>
-        <IconPointer class="size-5 group-hover:text-accent-500/80" />
-      </button>
+      {@render menuItem("Clickthrough", IconPointer, () => appWindow.setIgnoreCursorEvents(true))}
     </QuickTooltip>
-    <button use:melt={$item} class="group flex items-center justify-between gap-2" onclick={() => openUrl("settings")}>
-      <p class="group-hover:text-accent-500/80">Settings</p>
-      <IconSettings class="size-5 group-hover:text-accent-500/80" />
-    </button>
-    <div use:melt={$arrow}></div>
+    {#if compact}
+      <hr class="my-[2px] border-meter-tooltip-border" />
+    {/if}
+    {@render menuItem("Settings", IconSettings, () => openUrl("settings"))}
+    {#if !compact}
+      <div use:melt={$arrow}></div>
+    {/if}
   </div>
 {/if}

@@ -1,5 +1,6 @@
-/* Melt mounts tooltip content outside the live meter. */
+/* Melt mounts menus and tooltips outside the live meter. */
 .live-meter > .compact,
+.compact-meter-menu,
 .compact-meter-tooltip {
   --surface: #10141b;
   --panel: rgb(from var(--surface) r g b / 96%);
@@ -7,7 +8,6 @@
   --tooltip-border: #414b5b;
 
   --text: #f6f5f1;
-  --gold: #e4c18a;
   --neutral: #a4afbe;
   --muted: var(--neutral);
   --faint: #8290a2;

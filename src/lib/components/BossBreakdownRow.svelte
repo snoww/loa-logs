@@ -3,12 +3,13 @@
   import { SkillState } from "#lib/skill.svelte.js";
   import { settings } from "#lib/stores.svelte.js";
   import type { Skill } from "#lib/types.ts";
-  import { abbreviateNumberSplit, customRound, getSkillIcon, rgbLinearShadeAdjust } from "#lib/utils.ts";
+  import { abbreviateNumberSplit, customRound, rgbLinearShadeAdjust } from "#lib/utils.ts";
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
 
+  import MeterRowLabel, { getMeterRowFill } from "./MeterRowLabel.svelte";
   import QuickTooltip from "./QuickTooltip.svelte";
-  import { damageValue, percentValue, skillTooltip } from "./Snippets.svelte";
+  import { damageValue, percentValue } from "./Snippets.svelte";
 
   interface Props {
     skill: Skill;
@@ -18,6 +19,7 @@
   }
 
   let { entityState, skill, width, index }: Props = $props();
+  const compact = $derived(entityState.encounter.compactMeter);
 
   let skillState = $derived(new SkillState(skill, entityState));
 
@@ -33,25 +35,13 @@
   });
 </script>
 
-<td class="pl-1">
-  <QuickTooltip tooltip={skill.name}>
-    <img class="size-5" src={getSkillIcon(skill.icon)} alt={skill.name} />
-  </QuickTooltip>
-</td>
-
-<td class="-left-px" colspan="2">
-  <div class="flex truncate">
-    <QuickTooltip tooltip={skillTooltip} tooltipProps={skill} class="truncate">
-      {skill.name}
-    </QuickTooltip>
-  </div>
-</td>
+<MeterRowLabel state={entityState} {skill} />
 <td class="px-1 text-center">
   <QuickTooltip tooltip={skill.totalDamage.toLocaleString()}>
     {@render damageValue(skillState.skillDamageString)}
   </QuickTooltip>
 </td>
-<td class="px-1 text-center">
+<td class="px-1 text-center" class:font-semibold={compact} class:text-meter-text={compact}>
   <QuickTooltip tooltip={skillState.skillDps.toLocaleString()}>
     {@render damageValue(skillState.skillDpsString)}
   </QuickTooltip>
@@ -71,7 +61,10 @@
 </td>
 <td
   class="absolute left-0 -z-10 h-7 px-2 py-1"
-  style="background-color: {index % 2 === 1 && settings.app.general.splitLines
-    ? rgbLinearShadeAdjust(color, -0.2, 0.6)
-    : `rgb(from ${color} r g b / 0.6)`}; width: {tweenedValue.current}%"
+  style={getMeterRowFill(entityState, tweenedValue.current) ??
+    `background-color: ${
+      index % 2 === 1 && settings.app.general.splitLines
+        ? rgbLinearShadeAdjust(color, -0.2, 0.6)
+        : `rgb(from ${color} r g b / 0.6)`
+    }; width: ${tweenedValue.current}%`}
 ></td>

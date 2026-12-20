@@ -56,6 +56,7 @@ export function getMetrics(enc: EncounterState) {
         state,
         isPlayer,
         isSupport,
+        dps: enc.duration > 0 ? state.dps : 0,
         damage: state.damageDealt,
         share: percent(state.damageDealt, enc.totalDamageDealt),
         buffs: coverage(recipients),

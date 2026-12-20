@@ -123,29 +123,32 @@
       </div>
     {/if}
   {/snippet}
-  <QuickTooltip tooltip={bossDetails} delay={150} class="min-w-0 flex-1">
-    <div class="@container flex min-w-0 items-baseline gap-[.4em]" data-tauri-drag-region>
-      <span class="truncate tracking-tight" data-tauri-drag-region>{boss.name}</span>
-      <!-- Inter otherwise substitutes a multiplication sign for x after digits. -->
-      <span
-        class="shrink-0 text-[.9em] whitespace-nowrap text-meter-muted [font-variant-ligatures:no-contextual]"
-        data-tauri-drag-region
-      >
-        {#if boss.isDead || bossHp <= 0}
-          Dead
-        {:else}
-          {#if bossTotalBars > 1 && boss.maxHp > 0}{bossCurrentBars}x{/if}
-          {hpPercent}
-          {#if bossShield > 0}
-            <span class="hidden text-sky-200 @min-[14em]:inline" data-tauri-drag-region>+{bossShieldHp.join("")}</span>
+  <div class="@container min-w-0 flex-1" data-tauri-drag-region>
+    <QuickTooltip tooltip={bossDetails} delay={150} class="w-fit max-w-full">
+      <div class="flex min-w-0 items-baseline gap-[.4em]" data-tauri-drag-region>
+        <span class="truncate tracking-tight" data-tauri-drag-region>{boss.name}</span>
+        <!-- Inter otherwise substitutes a multiplication sign for x after digits. -->
+        <span
+          class="shrink-0 text-[.9em] whitespace-nowrap text-meter-muted [font-variant-ligatures:no-contextual]"
+          data-tauri-drag-region
+        >
+          {#if boss.isDead || bossHp <= 0}
+            Dead
+          {:else}
+            {#if bossTotalBars > 1 && boss.maxHp > 0}{bossCurrentBars}x{/if}
+            {hpPercent}
+            {#if bossShield > 0}
+              <span class="hidden text-sky-200 @min-[14em]:inline" data-tauri-drag-region>+{bossShieldHp.join("")}</span
+              >
+            {/if}
           {/if}
-        {/if}
-      </span>
-    </div>
-  </QuickTooltip>
+        </span>
+      </div>
+    </QuickTooltip>
+  </div>
   <div class="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-white/10">
     <div
-      class="h-full transition-[width] duration-200 {bossShield ? 'bg-sky-200' : 'bg-[#cb8174]'}"
+      class="h-full transition-[width] duration-200 ease-linear {bossShield ? 'bg-sky-200' : 'bg-[#cb8174]'}"
       style:width="{boss.maxHp > 0 ? Math.min(100, bossCurrentPercentage) : 0}%"
     ></div>
     {#if settings.app.meter.splitBossHpBar}

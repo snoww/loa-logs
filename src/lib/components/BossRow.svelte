@@ -7,6 +7,7 @@
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
 
+  import { getMeterRowFill } from "./MeterRowLabel.svelte";
   import QuickTooltip from "./QuickTooltip.svelte";
   import { damageValue } from "./Snippets.svelte";
   import ArkPassiveTooltip from "./tooltips/ArkPassiveTooltip.svelte";
@@ -37,9 +38,13 @@
   let color = "#164e63";
 </script>
 
-<td colspan="2" class="px-2">
-  <div class="flex truncate">
-    <ArkPassiveTooltip state={entityState} />
+<td colspan={enc.compactMeter ? 1 : 2} class="px-2">
+  <div class="flex truncate {enc.compactMeter ? 'px-[.45em]' : ''}">
+    {#if enc.compactMeter}
+      <QuickTooltip tooltip={boss.name} class="truncate">{boss.name}</QuickTooltip>
+    {:else}
+      <ArkPassiveTooltip state={entityState} />
+    {/if}
   </div>
 </td>
 <td class="px-1 text-center">
@@ -47,14 +52,17 @@
     {@render damageValue(entityState.damageDealtString)}
   </QuickTooltip>
 </td>
-<td class="px-1 text-center">
+<td class="px-1 text-center" class:font-semibold={enc.compactMeter} class:text-meter-text={enc.compactMeter}>
   <QuickTooltip tooltip={entityState.dps.toLocaleString()}>
     {@render damageValue(entityState.dpsString)}
   </QuickTooltip>
 </td>
 <td
   class="absolute left-0 -z-10 h-7 px-2 py-1"
-  style="background-color: {index % 2 === 1 && settings.app.general.splitLines
-    ? rgbLinearShadeAdjust(color, -0.2, 0.6)
-    : `rgb(from ${color} r g b / 0.6)`}; width: {tweenedValue.current}%"
+  style={getMeterRowFill(entityState, tweenedValue.current) ??
+    `background-color: ${
+      index % 2 === 1 && settings.app.general.splitLines
+        ? rgbLinearShadeAdjust(color, -0.2, 0.6)
+        : `rgb(from ${color} r g b / 0.6)`
+    }; width: ${tweenedValue.current}%`}
 ></td>

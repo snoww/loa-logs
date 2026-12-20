@@ -113,6 +113,7 @@ export interface CommonSettings extends DisplayFlags {
 export interface MeterSettings extends CommonSettings {
   layout: "classic" | "compact";
   compactColumns: CompactColumn[];
+  compactHighlightColumn: CompactColumn | null;
   bossInfo: boolean;
   bossHpBar: boolean;
   splitBossHpBar: boolean;
@@ -214,7 +215,8 @@ export const defaultSettings: AppSettings = {
   },
   meter: {
     layout: "classic",
-    compactColumns: ["ndps", "crit", "fa", "ba"],
+    compactColumns: ["dps", "ndps", "crit", "fa", "ba"],
+    compactHighlightColumn: "dps",
     bossInfo: true,
     bossHpBar: true,
     splitBossHpBar: false,
@@ -373,17 +375,28 @@ function validCompactColumns(value: unknown[]): value is CompactColumn[] {
  */
 export const mergeSettings = (target: any, storageSettings: any) => {
   if (!storageSettings || typeof storageSettings !== "object") return;
-  for (const storedKey of Object.keys(storageSettings)) {
-    const key = storedKey === "roleColumns" && !("compactColumns" in storageSettings) ? "compactColumns" : storedKey;
+  if ("compactColumns" in target) {
+    const {
+      layout,
+      compactColumns: saved = storageSettings.roleColumns,
+      compactHighlightColumn: highlight = target.compactHighlightColumn,
+      ...rest
+    } = storageSettings;
+    if (layout !== undefined) target.layout = layout === "compact" || layout === "roles" ? "compact" : "classic";
+    if (Array.isArray(saved)) {
+      // Older layouts always placed DPS first and only saved the other columns.
+      const columns = saved.includes("dps") ? [...saved] : ["dps", ...saved];
+      if (validCompactColumns(columns)) target.compactColumns = columns;
+    }
+    target.compactHighlightColumn = highlight === null || target.compactColumns.includes(highlight) ? highlight : "dps";
+    storageSettings = rest;
+  }
+  for (const key of Object.keys(storageSettings)) {
     if (key in target) {
-      const value = storageSettings[storedKey];
+      const value = storageSettings[key];
       if (value === undefined) continue;
-      if (key === "layout" && "compactColumns" in target) {
-        target[key] = value === "compact" || value === "roles" ? "compact" : "classic";
-        continue;
-      }
       if (Array.isArray(target[key])) {
-        if (Array.isArray(value) && (key !== "compactColumns" || validCompactColumns(value))) target[key] = [...value];
+        if (Array.isArray(value)) target[key] = [...value];
         continue;
       }
       if (typeof value === "object" && value !== null && typeof target[key] === "object" && target[key] !== null) {

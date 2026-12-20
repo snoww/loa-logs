@@ -13,7 +13,7 @@
 {#snippet meterTab(name: string, t: MeterTab)}
   <button
     class="shrink-0 transition {compact
-      ? 'h-full px-[5px] hover:text-white aria-pressed:text-meter-accent aria-pressed:shadow-[inset_0_-2px_var(--gold)]'
+      ? 'h-full px-[5px] hover:text-white aria-pressed:text-meter-accent aria-pressed:shadow-[inset_0_-2px_currentColor]'
       : 'rounded-xs px-1.5 aria-pressed:bg-accent-500/40'}"
     aria-pressed={tab === t}
     onclick={() => (tab = t)}

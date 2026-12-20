@@ -91,6 +91,10 @@
     if (e) {
       e.preventDefault();
     }
+    if (compact && tab === MeterTab.BOSS) {
+      focusedBoss = "";
+      return;
+    }
     if (meterState === MeterState.PLAYER) {
       meterState = MeterState.PARTY;
       playerName = "";
@@ -164,7 +168,7 @@
         <BossBreakdown {enc} boss={enc.encounter!.entities[focusedBoss]} handleRightClick={() => (focusedBoss = "")} />
       {/if}
     {:else if tab === MeterTab.DETAILS && settings.app.general.showDetails}
-      <LiveDetails />
+      <LiveDetails {compact} />
     {/if}
   </div>
   <LiveFooter bind:tab {enc} {compact} />

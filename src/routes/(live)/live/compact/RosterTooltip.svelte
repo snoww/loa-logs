@@ -26,6 +26,8 @@
   import { skillInterruptsTooltip } from "#lib/components/DamageMeterColumns.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { renderArkGridIndex } from "#lib/components/tooltips/ArkPassiveTooltip.svelte";
+  import { playerName } from "#lib/components/tooltips/ClassTooltip.svelte";
+  import { supportBuffPerformance } from "#lib/constants/support.ts";
   import { getSkillIcon, normalizeIlvl } from "#lib/utils.ts";
   import { getArkGridOrderNames } from "#lib/utils/arkGrid.ts";
 
@@ -33,7 +35,7 @@
 
   interface Props {
     row: Row;
-    metric: "player" | "dps" | Exclude<CompactColumn, SharedColumnId> | number;
+    metric: "player" | Exclude<CompactColumn, SharedColumnId> | number;
     class?: string;
     children: Snippet;
   }
@@ -42,6 +44,15 @@
   const state = $derived(row.state);
   const entity = $derived(state.entity);
   const enc = $derived(state.encounter);
+  const buffPerformance = $derived.by(() => {
+    const local = entity.name === enc.localPlayer && enc.encounter?.localSupportBuffs;
+    if (local) return supportBuffPerformance(local.ap, local.brand, local.identity) * 100;
+
+    // Party coverage is already in percent, unlike the local Personal Best ratios.
+    const [ap, brand, identity] = row.buffs;
+    if (ap == null || brand == null || identity == null) return null;
+    return supportBuffPerformance(ap, brand, identity);
+  });
   const hasTooltip = $derived.by(() => {
     if (typeof metric === "number") return row.buffs[metric] != null;
     if (metric === "player" || metric === "dps") return true;
@@ -54,17 +65,15 @@
   {@const grid = passive?.arkGridOrder}
   <div class="player grid gap-1" class:split={grid && row.isPlayer && !row.isSupport}>
     <div class="col-span-full flex items-baseline justify-between gap-3">
-      <strong class="text-meter-accent">{state.name || entity.class}</strong>
+      {@render playerName(state)}
       {#if entity.combatPower}
         <span>{normalizeIlvl(entity.combatPower)} <span class="text-meter-muted">CP</span></span>
       {/if}
     </div>
     {#if row.isSupport}
       <div class="flex justify-between gap-3">
-        <span><span class="text-meter-muted">DPS</span> {(enc.duration > 0 ? state.dps : 0).toLocaleString()}</span>
-        {#if enc.anyRdpsContributions}
-          <span><span class="text-meter-muted">nDPS</span> {state.ndps.toLocaleString()}</span>
-        {/if}
+        <span class="text-meter-muted">Buff performance</span>
+        <span>{buffPerformance == null ? "-" : `${buffPerformance.toFixed(1)}%`}</span>
       </div>
     {:else if row.isPlayer}
       {@const columns = compactColumns(enc.curSettings.positionalDmgPercent)}

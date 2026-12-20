@@ -45,7 +45,8 @@
   <span
     class={[
       "tracking-[-0.01em] whitespace-nowrap tabular-nums",
-      compact ? "w-11 shrink-0 text-right text-[10px]" : "text-xs",
+      compact && !details && "w-11 shrink-0 text-right text-[10px]",
+      !compact && "text-xs",
       deltaColor
     ]}
     style="text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85)"
@@ -104,7 +105,7 @@
     </span>
   {/snippet}
 
-  <QuickTooltip tooltip={pbTooltip} class="{compact ? 'w-auto' : 'w-14'} shrink-0 text-right">
+  <QuickTooltip tooltip={pbTooltip} class="shrink-0 {compact ? 'text-[10px] leading-tight' : 'w-14 text-right'}">
     {@render pbDelta(delta)}
   </QuickTooltip>
 {/if}

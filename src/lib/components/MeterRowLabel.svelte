@@ -1,10 +1,12 @@
 <script module lang="ts">
   import type { EntityState } from "#lib/entity.svelte.js";
   import { settings } from "#lib/stores.svelte.js";
+  import { EntityType } from "#lib/types.ts";
 
   export function getMeterRowFill(state: EntityState, width: number) {
     if (!state.encounter.compactMeter) return;
-    const color = settings.app.meter.showClassColors ? state.color : "var(--neutral)";
+    const classColor = settings.app.meter.showClassColors && state.entity.entityType !== EntityType.BOSS;
+    const color = classColor ? state.color : "var(--neutral)";
     return `width: ${width}%; --bar: ${color};`;
   }
 </script>
@@ -15,7 +17,7 @@
 
   import QuickTooltip from "./QuickTooltip.svelte";
   import { skillTooltip } from "./Snippets.svelte";
-  import ClassTooltip from "./tooltips/ClassTooltip.svelte";
+  import ClassTooltip, { playerName } from "./tooltips/ClassTooltip.svelte";
 
   let { state, skill }: { state: EntityState; skill?: Skill } = $props();
   const player = $derived(state.entity);
@@ -46,7 +48,7 @@
       {skill.name}
     </QuickTooltip>
   {:else}
-    <QuickTooltip tooltip={state.name} class="truncate">
+    <QuickTooltip tooltip={compact ? playerName : state.name} tooltipProps={state} class="truncate">
       {compact ? formatPlayerName(player, false) : state.name}
     </QuickTooltip>
     {#if compact && settings.app.general.showGearScore && player.gearScore > 0}
@@ -59,7 +61,9 @@
   {@const self = !skill && player.name === state.encounter.localPlayer}
   <td class="[&_img]:size-[1.25em] [&_img]:max-w-none">
     <div class="flex items-center gap-[.3em] px-[.45em]">
-      {@render icon()}
+      {#if player.entityType !== EntityType.BOSS || skill?.icon}
+        {@render icon()}
+      {/if}
       <div
         class={[
           "flex h-[1.35em] min-w-0 flex-wrap items-baseline gap-x-1.5 overflow-hidden leading-[1.35]",

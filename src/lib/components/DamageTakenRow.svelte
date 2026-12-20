@@ -7,6 +7,7 @@
   import { cubicOut } from "svelte/easing";
   import { Tween } from "svelte/motion";
 
+  import MeterRowLabel, { getMeterRowFill } from "./MeterRowLabel.svelte";
   import ClassTooltip from "./tooltips/ClassTooltip.svelte";
 
   interface Props {
@@ -34,22 +35,27 @@
   let alpha = $derived(enc.live && !settings.app.meter.showClassColors ? 0 : 0.6);
 </script>
 
-<td class="pl-1">
-  <ClassTooltip entity={player} />
-</td>
-<td colspan="2">
-  <div class="flex truncate">
-    <QuickTooltip tooltip={entityState.name}>
-      {entityState.name}
-    </QuickTooltip>
-  </div>
-</td>
-<td class="pr-2 pl-1 text-right">
+{#if enc.compactMeter}
+  <MeterRowLabel state={entityState} />
+{:else}
+  <td class="pl-1">
+    <ClassTooltip entity={player} />
+  </td>
+  <td colspan="2">
+    <div class="flex truncate">
+      <QuickTooltip tooltip={entityState.name}>
+        {entityState.name}
+      </QuickTooltip>
+    </div>
+  </td>
+{/if}
+<td class={enc.compactMeter ? "text-center font-semibold text-meter-text" : "pr-2 pl-1 text-right"}>
   <QuickTooltip tooltip={player.damageStats.damageTaken.toLocaleString()}>
     {entityState.damageTakenString[0]}<span class="text-xxs text-gray-300">{entityState.damageTakenString[1]}</span>
   </QuickTooltip>
 </td>
 <td
   class="absolute left-0 -z-10 h-7 px-2 py-1"
-  style="background-color: rgb(from {entityState.color} r g b / {alpha}); width: {tweenedValue.current}%"
+  style={getMeterRowFill(entityState, tweenedValue.current) ??
+    `background-color: rgb(from ${entityState.color} r g b / ${alpha}); width: ${tweenedValue.current}%`}
 ></td>

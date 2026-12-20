@@ -12,6 +12,7 @@
   }
 
   let { enc, inspectBoss }: Props = $props();
+  const compact = $derived(enc.compactMeter);
 
   let mostDamageDealtBoss = $derived(enc.bosses[0]?.damageStats.damageDealt ?? 1);
   let bossDamageDealtPercentages = $derived(
@@ -19,20 +20,24 @@
   );
 </script>
 
-<table class="relative isolate w-full table-fixed">
+<table class="relative isolate w-full table-fixed" class:compact-table={compact}>
   <thead class="sticky top-0 z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
     <tr class="bg-neutral-900 tracking-tight">
-      <th class="w-14 px-2 text-left font-normal"></th>
-      <th class="w-full"></th>
-      <th class="w-14 font-normal">
+      {#if compact}
+        <th class="w-full pl-[.55em] text-left font-medium">Boss</th>
+      {:else}
+        <th class="w-14 px-2 text-left font-normal"></th>
+        <th class="w-full"></th>
+      {/if}
+      <th class="font-normal {compact ? 'w-[5em]' : 'w-14'}">
         <QuickTooltip tooltip="Damage Dealt">DMG</QuickTooltip>
       </th>
-      <th class="w-14 font-normal">
+      <th class="font-normal {compact ? 'w-[5em]' : 'w-14'}">
         <QuickTooltip tooltip="Damage per second">DPS</QuickTooltip>
       </th>
     </tr>
   </thead>
-  <tbody class="relative z-10 text-neutral-200">
+  <tbody class="relative z-10" class:text-neutral-200={!compact}>
     {#each enc.bosses as boss, i (boss.name)}
       <tr
         class="h-7 px-2 py-1 {settings.app.general.underlineHovered ? 'hover:underline' : ''}"
