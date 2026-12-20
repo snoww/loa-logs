@@ -32,6 +32,7 @@ pub fn build_sync_candidates_query(force_resync: bool) -> String {
         FROM encounter_preview
         LEFT JOIN sync_logs ON encounter_id = id
         WHERE cleared = true AND boss_only_damage = 1 AND upstream_id {}
+          AND difficulty NOT IN ('', 'Solo', 'Matching')
         ORDER BY fight_start;
         ",
         upstream_condition

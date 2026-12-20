@@ -26,6 +26,7 @@ struct ActiveBoss {
     name: String,
     guardian: bool,
     has_hit: bool,
+    unpublished: bool,
     last_hp_was_hit: bool,
     rise: Option<(u32, i64, i64)>,
     teammates: [u64; 3],
@@ -55,6 +56,7 @@ fn current_max_hp(boss: &BossTrack) -> i64 {
 
 impl ActiveBoss {
     fn observe_hp(&mut self, boss: &mut BossTrack, time: u32, hp: i64, max_hp: i64, hit: bool) {
+        self.unpublished = false;
         boss.last_seen = time;
         if boss.hp.is_empty() {
             boss.max_hp = max_hp;
@@ -155,7 +157,7 @@ impl BossTimelineRecorder {
         }
         let mut progress = Vec::new();
         for (&id, active) in &self.active {
-            if !active.has_hit {
+            if !active.has_hit || active.unpublished {
                 continue;
             }
             let boss = &self.timeline.bosses[active.index];
@@ -199,7 +201,7 @@ impl BossTimelineRecorder {
         }
     }
 
-    fn register(&mut self, entity: &Entity, time: u32) {
+    fn register(&mut self, entity: &Entity, time: u32) -> usize {
         let index = self.timeline.bosses.len();
         self.timeline.bosses.push(BossTrack {
             npc_id: entity.npc_id,
@@ -221,14 +223,16 @@ impl BossTimelineRecorder {
                 ..Default::default()
             },
         );
+        index
     }
 
     // A manual reset may leave the boss published. Its first fresh observation
     // can be a cast or a shield, before a hit supplies the current HP and maximum.
-    pub(super) fn observe_actor(&mut self, entity: &Entity, now: i64, start: i64) {
-        if entity.entity_type == EntityType::Boss && !self.active.contains_key(&entity.id) {
-            self.register(entity, elapsed(now, start));
-        }
+    fn actor_index(&mut self, entity: &Entity, time: u32) -> usize {
+        self.active
+            .get(&entity.id)
+            .map(|actor| actor.index)
+            .unwrap_or_else(|| self.register(entity, time))
     }
 
     pub(super) fn spawn(&mut self, entity: &Entity, hp: i64, max_hp: i64, now: i64, start: i64) {
@@ -255,20 +259,21 @@ impl BossTimelineRecorder {
         if entity.entity_type != EntityType::Boss || (hp.is_none() && max_hp.is_none()) {
             return;
         }
-        self.observe_actor(entity, now, start);
+        let time = elapsed(now, start);
+        let index = self.actor_index(entity, time);
         let active = self.active.get_mut(&entity.id).unwrap();
-        let boss = &mut self.timeline.bosses[active.index];
+        let boss = &mut self.timeline.bosses[index];
         // Damage packets update this history independently of Entity.stats.
         let max_hp = max_hp.unwrap_or_else(|| current_max_hp(boss));
         let Some(hp) = hp.or_else(|| boss.hp.last().map(|sample| sample.1)) else {
             boss.max_hp = max_hp;
-            boss.last_seen = elapsed(now, start);
+            boss.last_seen = time;
             return;
         };
         if start == 0 {
             boss.hp.clear();
         }
-        active.observe_hp(boss, elapsed(now, start), hp, max_hp, false);
+        active.observe_hp(boss, time, hp, max_hp, false);
     }
 
     pub(super) fn record_damage(
@@ -321,10 +326,11 @@ impl BossTimelineRecorder {
         if start == 0 || skill_id == 0 {
             return;
         }
-        self.observe_actor(entity, now, start);
-        if let Some((time, boss)) = self.track_mut(entity.id, now, start) {
-            boss.casts.push((time, skill_id));
-        }
+        let time = elapsed(now, start);
+        let index = self.actor_index(entity, time);
+        let boss = &mut self.timeline.bosses[index];
+        boss.last_seen = time;
+        boss.casts.push((time, skill_id));
     }
 
     pub(super) fn death(&mut self, id: u64, now: i64, start: i64) {
@@ -333,6 +339,19 @@ impl BossTimelineRecorder {
         } else if let Some((time, boss)) = self.track_mut(id, now, start) {
             boss.death.get_or_insert(time);
             self.shields.remove(id);
+        }
+    }
+
+    pub(super) fn unpublish(&mut self, id: u64, now: i64, start: i64) {
+        if start == 0 {
+            self.remove(id, now, start);
+        } else if let Some(active) = self.active.get_mut(&id) {
+            // Keep the track for a returning object, but it must not compete
+            // with a visible boss of the same type while out of view.
+            active.unpublished = true;
+            let boss = &mut self.timeline.bosses[active.index];
+            boss.last_seen = elapsed(now, start);
+            self.shields.unpublish(id, boss);
         }
     }
 
@@ -392,7 +411,7 @@ mod tests {
         recorder.spawn(&boss(1), 100, 100, 500, 0);
         recorder.spawn(&boss(2), 100, 100, 600, 0);
         recorder.spawn(&add, 40, 40, 700, 0);
-        recorder.remove(1, 800, 0);
+        recorder.unpublish(1, 800, 0);
         recorder.reset(true);
         recorder.cast(&add, 777, 1200, 1000);
         recorder.death(3, 1250, 1000);
@@ -481,6 +500,8 @@ mod tests {
         hit.damage = 1;
         recorder.record_damage(&target, &tracker.entities[&1], &tracker, &hit, 1000, 0);
         assert!(recorder.live_progress().unwrap()[0].rise.is_none());
+        recorder.unpublish(target.id, 1100, 1000);
+        assert!(recorder.live_progress().is_none());
         recorder.stat_change(&target, Some(90), None, 1500, 1000);
         for second in 1..=8 {
             let now = 1000 + second * 1000;

@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
+
   import type { EncounterState } from "#lib/encounter.svelte.js";
   import { settings } from "#lib/stores.svelte.js";
-  import { flip } from "svelte/animate";
 
   import BossRow from "./BossRow.svelte";
   import QuickTooltip from "./QuickTooltip.svelte";

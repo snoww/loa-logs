@@ -24,42 +24,39 @@
   type buffTypes = "Party" | "Self" | "Misc";
   let buffType: buffTypes = $state("Party");
   let skill = $derived(focusedCast.skillId ? player.skills[focusedCast.skillId] : undefined);
-  let cast = $derived(skill ? skill.skillCastLog[focusedCast.cast] : undefined);
+  let cast = $derived(skill?.skillCastLog?.[focusedCast.cast]);
   let castCritStats = $derived(skill?.critTiers && cast ? getCastCritStats(cast.hits) : undefined);
-  let maxHitDamage = $derived(cast?.hits.reduce((max, hit) => Math.max(max, hit.damage), 0) ?? 0);
-  let totalCastDamage = $derived(cast ? cast.hits.map((hit) => hit.damage).reduce((a, b) => a + b, 0) : 0);
-  let totalCastUnbuffedDamage = $derived(
-    cast ? cast.hits.map((hit) => hit.unbuffedDamage || 0).reduce((a, b) => a + b, 0) : 0
-  );
-  let anyUdmg = $derived(
-    cast ? cast.hits.some((hit) => hit.unbuffedDamage && hit.unbuffedDamage !== hit.damage) : false
-  );
-  let anyNdmg = $derived(cast ? cast.hits.some((hit) => hit.rdpsDamageReceived > 0) : false);
-
-  // focused cast info
-  let crits = $derived(cast ? cast.hits.filter((hit) => hit.crit).length : 0);
-  let critDamage = $derived(
-    cast
-      ? cast.hits
-          .filter((hit) => hit.crit)
-          .map((hit) => hit.damage)
-          .reduce((a, b) => a + b, 0)
-      : 0
-  );
-  let bas = $derived(cast ? cast.hits.filter((hit) => hit.backAttack).length : 0);
-  let fas = $derived(cast ? cast.hits.filter((hit) => hit.frontAttack).length : 0);
-  let supportBuffs = $derived.by(() => {
-    if (!cast) return;
-    return cast.hits.reduce(
-      (acc, hit) => {
-        const buffs = getSkillCastSupportBuffs(hit, encounterDamageStats);
-        acc.buff += buffs.buff;
-        acc.brand += buffs.brand;
-        acc.identity += buffs.identity;
-        return acc;
-      },
-      { buff: 0, brand: 0, identity: 0 }
-    );
+  let summary = $derived.by(() => {
+    const result = {
+      maxHitDamage: 0,
+      totalCastDamage: 0,
+      totalCastUnbuffedDamage: 0,
+      anyUdmg: false,
+      anyNdmg: false,
+      crits: 0,
+      critDamage: 0,
+      bas: 0,
+      fas: 0,
+      supportBuffs: { buff: 0, brand: 0, identity: 0 }
+    };
+    for (const hit of cast?.hits ?? []) {
+      result.maxHitDamage = Math.max(result.maxHitDamage, hit.damage);
+      result.totalCastDamage += hit.damage;
+      result.totalCastUnbuffedDamage += hit.unbuffedDamage ?? 0;
+      if (hit.unbuffedDamage && hit.unbuffedDamage !== hit.damage) result.anyUdmg = true;
+      if (hit.rdpsDamageReceived > 0) result.anyNdmg = true;
+      if (hit.crit) {
+        result.crits++;
+        result.critDamage += hit.damage;
+      }
+      if (hit.backAttack) result.bas++;
+      if (hit.frontAttack) result.fas++;
+      const buffs = getSkillCastSupportBuffs(hit, encounterDamageStats);
+      result.supportBuffs.buff += buffs.buff;
+      result.supportBuffs.brand += buffs.brand;
+      result.supportBuffs.identity += buffs.identity;
+    }
+    return result;
   });
 
   let allGroupedBuffs = $derived.by(() => {
@@ -77,7 +74,7 @@
     let highestDamage = 0;
     let highestIndex = 0;
     for (const [i, cast] of skill.skillCastLog.entries()) {
-      const totalDamage = cast.hits.map((hit) => hit.damage).reduce((a, b) => a + b, 0);
+      const totalDamage = cast.hits.reduce((total, hit) => total + hit.damage, 0);
       if (totalDamage > highestDamage) {
         highestDamage = totalDamage;
         highestIndex = i;
@@ -164,11 +161,11 @@
         <!-- cast summary -->
         <div class="flex flex-col gap-0.5">
           <div>
-            Total Damage: <span class="font-semibold">{abbreviateNumber(totalCastDamage)}</span>
+            Total Damage: <span class="font-semibold">{abbreviateNumber(summary.totalCastDamage)}</span>
           </div>
           <div>
             Total Unbuffed Damage: <span class="font-semibold"
-              >{totalCastUnbuffedDamage > 0 ? abbreviateNumber(totalCastUnbuffedDamage) : "N/A"}</span
+              >{summary.totalCastUnbuffedDamage > 0 ? abbreviateNumber(summary.totalCastUnbuffedDamage) : "N/A"}</span
             >
           </div>
         </div>
@@ -177,16 +174,16 @@
         {:else}
           <div class="flex flex-col">
             <div class="flex items-center gap-2">
-              {@render stats("Crit", crits / cast.hits.length)}
+              {@render stats("Crit", summary.crits / cast.hits.length)}
               {@render middot()}
-              {@render stats("CDMG", totalCastDamage > 0 ? critDamage / totalCastDamage : 0)}
-              {#if bas > 0}
+              {@render stats("CDMG", summary.totalCastDamage > 0 ? summary.critDamage / summary.totalCastDamage : 0)}
+              {#if summary.bas > 0}
                 {@render middot()}
-                {@render stats("BA", bas / cast.hits.length)}
+                {@render stats("BA", summary.bas / cast.hits.length)}
               {/if}
-              {#if fas > 0}
+              {#if summary.fas > 0}
                 {@render middot()}
-                {@render stats("FA", fas / cast.hits.length)}
+                {@render stats("FA", summary.fas / cast.hits.length)}
               {/if}
             </div>
             {#if castCritStats?.multiCritRate}
@@ -200,15 +197,22 @@
                 {@render stats("eCRIT", castCritStats.effectiveCritRate)}
               </div>
             {/if}
-            {#if supportBuffs}
-              <div class="flex items-center gap-2">
-                {@render stats("Buff", totalCastDamage > 0 ? supportBuffs.buff / totalCastDamage : 0)}
-                {@render middot()}
-                {@render stats("Brand", totalCastDamage > 0 ? supportBuffs.brand / totalCastDamage : 0)}
-                {@render middot()}
-                {@render stats("Identity", totalCastDamage > 0 ? supportBuffs.identity / totalCastDamage : 0)}
-              </div>
-            {/if}
+            <div class="flex items-center gap-2">
+              {@render stats(
+                "Buff",
+                summary.totalCastDamage > 0 ? summary.supportBuffs.buff / summary.totalCastDamage : 0
+              )}
+              {@render middot()}
+              {@render stats(
+                "Brand",
+                summary.totalCastDamage > 0 ? summary.supportBuffs.brand / summary.totalCastDamage : 0
+              )}
+              {@render middot()}
+              {@render stats(
+                "Identity",
+                summary.totalCastDamage > 0 ? summary.supportBuffs.identity / summary.totalCastDamage : 0
+              )}
+            </div>
           </div>
 
           <!-- cast details -->
@@ -230,19 +234,19 @@
                   <QuickTooltip tooltip="Hit modifiers, e.g. Crit, BA, FA" class="w-fit">Mods</QuickTooltip>
                 </td>
                 <td class="w-16 font-semibold">
-                  <QuickTooltip tooltip="Hit damage" class="w-fit">Stagger</QuickTooltip>
+                  <QuickTooltip tooltip="Stagger dealt by this hit" class="w-fit">Stagger</QuickTooltip>
                 </td>
                 <td class="w-36 font-semibold">
                   <QuickTooltip tooltip="Hit damage relative to the strongest hit in this cast" class="w-fit">
                     DMG
                   </QuickTooltip>
                 </td>
-                {#if anyUdmg}
+                {#if summary.anyUdmg}
                   <td class="w-16 font-semibold">
                     <QuickTooltip tooltip="Hit unbuffed damage" class="w-fit">uDMG</QuickTooltip>
                   </td>
                 {/if}
-                {#if anyNdmg}
+                {#if summary.anyNdmg}
                   <td class="w-16 font-semibold">
                     <QuickTooltip tooltip="Neutral damage (self damage with incoming buffs removed)" class="w-fit"
                       >nDMG</QuickTooltip
@@ -261,7 +265,7 @@
               </tr>
             </thead>
             <tbody>
-              {#each cast.hits as hit, i}
+              {#each cast.hits as hit, i (i)}
                 {@const timestamp = timestampToMinutesAndSeconds(hit.timestamp, false, true)}
                 {@const previous = cast.hits[i - 1]?.timestamp ?? cast.timestamp}
                 {@const critColor = !hit.crit ? "" : (hit.criticalTier ?? 1) >= 2 ? "text-red-300" : "text-amber-300"}
@@ -312,13 +316,13 @@
                       <div class="w-16 shrink-0">
                         <div
                           class="h-1.5 rounded-xs bg-current"
-                          style:width={`${maxHitDamage > 0 ? (hit.damage / maxHitDamage) * 100 : 0}%`}
+                          style:width={`${summary.maxHitDamage > 0 ? (hit.damage / summary.maxHitDamage) * 100 : 0}%`}
                         ></div>
                       </div>
                       {abbreviateNumber(hit.damage)}
                     </QuickTooltip>
                   </td>
-                  {#if anyUdmg}
+                  {#if summary.anyUdmg}
                     <td class="font-mono">
                       {#if hit.unbuffedDamage && hit.unbuffedDamage !== hit.damage}
                         <QuickTooltip tooltip={hit.unbuffedDamage.toLocaleString()} class="w-fit">
@@ -329,7 +333,7 @@
                       {/if}
                     </td>
                   {/if}
-                  {#if anyNdmg}
+                  {#if summary.anyNdmg}
                     <td class="font-mono">
                       {#if hit.rdpsDamageReceived > 0}
                         {@const ndmg = hit.damage - hit.rdpsDamageReceived}
@@ -344,8 +348,8 @@
                   <td>
                     <div class="flex">
                       {#if allGroupedBuffs && allGroupedBuffs[i] && allGroupedBuffs[i].size > 0}
-                        {#each allGroupedBuffs[i] as [_, groupedBuffs]}
-                          {#each groupedBuffs as [_, buff]}
+                        {#each allGroupedBuffs[i] as [key, groupedBuffs] (key)}
+                          {#each groupedBuffs as [id, buff] (id)}
                             <BuffTooltip {buff} size="size-6" />
                           {/each}
                         {/each}

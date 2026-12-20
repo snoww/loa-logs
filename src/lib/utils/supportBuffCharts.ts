@@ -2,7 +2,7 @@
 import { format } from "echarts/core";
 
 import type { EncounterState } from "#lib/encounter.svelte.ts";
-import { type SkillHit, type StatusEffect } from "#lib/types.ts";
+import type { StatusEffect } from "#lib/types.ts";
 import { abbreviateNumber, customRound, getSkillIcon, timestampToMinutesAndSeconds } from "#lib/utils.ts";
 
 import { chartTooltipTheme, defaultOptions } from "../charts";
@@ -17,81 +17,32 @@ import {
 } from "./buffs";
 import { getBossHpTooltip, getTimelineHeader } from "./dpsCharts";
 
-const partyRegex = /^Party (\d)$/;
 const partyColors = ["#54AD56", "#C3B1E1", "#A7C7E7", "#FDFD96"];
 const bardSerenadeOfAmplification = "Serenade of Amplification";
 const artistBlessingOfTheSun = "Blessing of the Sun";
 
-class SupportSynergyDataPoint {
-  totalDamage: number;
-  buffs: Map<string, Array<SupportBuffPoint>>;
-
-  constructor() {
-    this.totalDamage = 0;
-    this.buffs = new Map<string, Array<SupportBuffPoint>>();
-  }
-
-  add(hit: SkillHit, key: string, id: number, effect: StatusEffect) {
-    const buffPoints = this.buffs.get(key) || [];
-    const index = buffPoints.findIndex((b) => b.id === id);
-    let buffPoint: SupportBuffPoint = {
-      id: id,
-      bonus: 0,
-      buffedDamage: 0,
-      totalDamage: hit.damage,
-      icon: effect.source.icon,
-      sourceIcon: effect.source.skill?.icon
-    };
-    if (index !== -1) {
-      buffPoint = buffPoints[index];
-      buffPoint.totalDamage += hit.damage;
-    }
-    addBardBubbles(key, buffPoint, effect);
-    if (hit.buffedBy.includes(id) || hit.debuffedBy.includes(id)) {
-      buffPoint.buffedDamage += hit.damage;
-    }
-    if (index !== -1) {
-      buffPoints[index] = buffPoint;
-    } else {
-      buffPoints.push(buffPoint);
-    }
-    this.buffs.set(key, buffPoints);
-  }
-
-  merge(other: SupportSynergyDataPoint) {
-    const keys = new Set([...this.buffs.keys(), ...other.buffs.keys()]);
-    let totalDamage = 0;
-    for (const key of keys) {
-      const buffPointsA = this.buffs.get(key) || [];
-      const buffPointsB = other.buffs.get(key) || [];
-      const buffPointsIds = new Set([...buffPointsA.map((b) => b.id), ...buffPointsB.map((b) => b.id)]);
-      const result = new Array<SupportBuffPoint>();
-      for (const buffPointId of buffPointsIds) {
-        const a = buffPointsA.find((bp) => bp.id === buffPointId) || ({} as SupportBuffPoint);
-        const b = buffPointsB.find((bp) => bp.id === buffPointId) || ({} as SupportBuffPoint);
-        totalDamage = (a.totalDamage || 0) + (b.totalDamage || 0);
-        result.push({
-          id: a.id || b.id,
-          bonus: a.bonus || b.bonus,
-          totalDamage: totalDamage,
-          buffedDamage: (a.buffedDamage || 0) + (b.buffedDamage || 0),
-          icon: a.icon || b.icon,
-          sourceIcon: a.sourceIcon || b.sourceIcon
-        });
-      }
-      this.buffs.set(key, result);
-    }
-    this.totalDamage = totalDamage;
-  }
-}
-
-interface SupportBuffPoint {
+interface SupportBuff {
   id: number;
+  hyperOnly: boolean;
   bonus?: number;
-  buffedDamage: number;
-  totalDamage: number;
   icon: string;
   sourceIcon?: string;
+  percentages: number[];
+}
+
+interface SupportCategory {
+  buffs: SupportBuff[];
+  percentages: number[];
+}
+
+function cumulativePercentages(values: number[], damage: number[]) {
+  let total = 0;
+  let buffed = 0;
+  for (let i = 0; i < values.length; i++) {
+    total += damage[i];
+    buffed += values[i];
+    values[i] = total ? (buffed / total) * 100 : 0;
+  }
 }
 
 function addStatusEffect(map: Map<string, Map<number, StatusEffect>>, effect: [string, StatusEffect]) {
@@ -125,121 +76,93 @@ export function getSupportSynergiesOverTime(
     addStatusEffect(groupedSupportSynergies, effect)
   );
 
-  const partyBuffs = new Array<Map<number, SupportSynergyDataPoint>>();
-  const partyGroupedSupportSynergies = new Map<string, Set<string>>();
-  if (groupedSupportSynergies.size > 0 && state.parties.length >= 1) {
-    state.parties.forEach((party, partyId) => {
-      partyGroupedSupportSynergies.set(partyId.toString(), new Set<string>());
-      const partySyns = new Set<string>();
-      for (const player of party) {
-        groupedSupportSynergies.forEach((synergies, key) => {
-          synergies.forEach((_, id) => {
-            if (player.damageStats.buffedBy[id] || player.damageStats.debuffedBy[id]) {
-              partySyns.add(key);
-            }
-          });
-        });
-      }
-      partyGroupedSupportSynergies.set(partyId.toString(), new Set([...partySyns].sort()));
-    });
-
-    state.parties.forEach((party, partyId) => {
-      partyBuffs[partyId] = new Map<number, SupportSynergyDataPoint>();
-
-      partyGroupedSupportSynergies.get(partyId.toString())?.forEach((key) => {
-        const buffs = groupedSupportSynergies.get(key);
-
-        if (!buffs) {
-          return;
+  const sampleCount = Math.max(0, Math.floor((fightEndMs - fightStartMs) / intervalMs) + 1);
+  const times = Array.from({ length: sampleCount }, (_, i) => timestampToMinutesAndSeconds(i * intervalMs));
+  const parties = state.parties.map((party) => {
+    const categories = new Map<string, SupportCategory>();
+    for (const [key, effects] of groupedSupportSynergies) {
+      const category = ["_0_", "_1_", "_2_", "_3_"].find((type) => key.includes(type));
+      if (!category) continue;
+      for (const [id, effect] of effects) {
+        if (!party.some(({ damageStats }) => damageStats.buffedBy[id] || damageStats.debuffedBy[id])) continue;
+        const buff: SupportBuff = {
+          id,
+          hyperOnly: supportSkills.hyperHat.includes(id),
+          icon: effect.source.icon,
+          sourceIcon: effect.source.skill?.icon,
+          percentages: new Array(sampleCount).fill(0)
+        };
+        addBardBubbles(key, buff, effect);
+        if (!categories.has(category)) {
+          categories.set(category, { buffs: [], percentages: new Array(sampleCount).fill(0) });
         }
+        categories.get(category)!.buffs.push(buff);
+      }
+    }
+    if (!categories.size) return categories;
 
-        let isHat = false;
-
-        buffs.forEach((syn, id) => {
-          if (supportSkills.haTechnique.includes(id)) {
-            isHat = true;
-          }
-
-          for (const player of party) {
-            const skills = player.skills;
-            for (const skill of Object.values(skills)) {
-              if (!isHat && hyperAwakeningIds.has(skill.id)) {
-                continue;
-              }
-              for (const skillCast of skill.skillCastLog) {
-                for (const hit of skillCast.hits) {
-                  const synergyPoint = partyBuffs[partyId].get(hit.timestamp) || new SupportSynergyDataPoint();
-                  synergyPoint.add(hit, key, id, syn);
-                  partyBuffs[partyId].set(hit.timestamp, synergyPoint);
+    const normalDamage = new Array<number>(sampleCount).fill(0);
+    const allDamage = new Array<number>(sampleCount).fill(0);
+    for (const player of party) {
+      for (const skill of Object.values(player.skills)) {
+        if (skill.special) continue;
+        const isHyper = skill.isHyperAwakening || hyperAwakeningIds.has(skill.id);
+        for (const cast of skill.skillCastLog ?? []) {
+          for (const hit of cast.hits) {
+            // A sample includes hits up to and including its timestamp.
+            const index = Math.max(0, Math.ceil(hit.timestamp / intervalMs));
+            if (index >= sampleCount) continue;
+            allDamage[index] += hit.damage;
+            if (!isHyper) normalDamage[index] += hit.damage;
+            for (const [category, group] of categories) {
+              if (isHyper && category !== "_3_") continue;
+              let applied = false;
+              for (const buff of group.buffs) {
+                // Older logs used the regular H.A. buff for hyper awakenings too.
+                if (!isHyper && buff.hyperOnly) continue;
+                if (hit.buffedBy.includes(buff.id) || hit.debuffedBy.includes(buff.id)) {
+                  buff.percentages[index] += hit.damage;
+                  applied = true;
                 }
               }
+              if (applied) group.percentages[index] += hit.damage;
             }
           }
-        });
-      });
-    });
-  }
-
-  const partySupportSynergyTimeline = new Array<Array<[number, SupportSynergyDataPoint]>>();
-  for (const map of partyBuffs) {
-    partySupportSynergyTimeline.push([...map.entries()].sort((a, b) => a[0] - b[0]));
-  }
-  const supportSynergiesOverTime = new Array<Array<[string, SupportSynergyDataPoint]>>();
-  partySupportSynergyTimeline.map((partyTimeline, partyId) => {
-    const synergyPoint = new SupportSynergyDataPoint();
-    supportSynergiesOverTime[partyId] = [];
-    for (let t = 0, index = 0; t <= fightEndMs - fightStartMs; t += intervalMs) {
-      while (index < partyTimeline.length && partyTimeline[index][0] <= t) {
-        synergyPoint.merge(partyTimeline[index][1]);
-        index++;
+        }
       }
-      const copy = new SupportSynergyDataPoint();
-      copy.merge(synergyPoint);
-      supportSynergiesOverTime[partyId].push([timestampToMinutesAndSeconds(t), copy]);
     }
-  });
 
-  return supportSynergiesOverTime.map((data, partyId) => {
-    return {
-      name: `Party ${partyId + 1}`,
-      color: partyColors[partyId],
-      type: "line",
-      data: data,
-      showSymbol: false,
-      smooth: 0.1,
-      markPoint: {},
-      yAxisIndex: 1
-    };
+    for (const [category, group] of categories) {
+      const damage = category === "_3_" ? allDamage : normalDamage;
+      cumulativePercentages(group.percentages, damage);
+      for (const buff of group.buffs) cumulativePercentages(buff.percentages, damage);
+    }
+    return categories;
   });
+  return { times, parties };
 }
 
 export function getSupportSynergiesOverTimeChart(
-  legendNames: string[],
-  chartBuffs: any[],
-  buffSubstring: string,
+  { times, parties }: ReturnType<typeof getSupportSynergiesOverTime>,
+  category: string,
   chartBosses: any[]
 ) {
-  const buffSeries = chartBuffs.map((chartOptions) => {
-    return {
-      ...chartOptions,
-      data: chartOptions.data.map((dataPoint: [string, SupportSynergyDataPoint]) => {
-        const time = dataPoint[0];
-        const synergies: SupportSynergyDataPoint = dataPoint[1];
-        for (const [key, buffs] of synergies.buffs) {
-          if (key.includes(buffSubstring)) {
-            const buffedDamage = buffs.reduce((sum, buff) => buff.buffedDamage + sum, 0);
-            return [time, (buffedDamage / synergies.totalDamage) * 100];
-          }
-        }
-        return [time, 0];
-      })
-    };
-  });
+  const partyBuffs = parties.map((categories) => categories.get(category));
+  const buffSeries = partyBuffs.map((group, partyId) => ({
+    name: `Party ${partyId + 1}`,
+    color: partyColors[partyId],
+    type: "line",
+    data: times.map((time, i) => [time, group?.percentages[i] ?? 0]),
+    showSymbol: false,
+    smooth: 0.1,
+    yAxisIndex: 1
+  }));
+  const series = [...buffSeries, ...chartBosses];
 
   return {
     ...defaultOptions,
     legend: {
-      data: legendNames,
+      data: series.map((item) => item.name),
       textStyle: {
         color: "white"
       },
@@ -261,27 +184,19 @@ export function getSupportSynergiesOverTimeChart(
         const buffToolTips: string[] = [];
         params.forEach((param) => {
           const partyLabel: string = param.seriesName;
-          const partyNumber = partyRegex.exec(partyLabel);
-          if (partyNumber) {
-            const partyId = parseInt(partyNumber[1]) - 1;
-            const synergies: SupportSynergyDataPoint = chartBuffs[partyId].data[param.dataIndex][1];
+          if (param.seriesIndex < partyBuffs.length) {
+            const buffs = partyBuffs[param.seriesIndex]?.buffs ?? [];
             let buffBreakdown = "";
-            synergies.buffs.forEach((buffPoint, key) => {
-              if (key.includes(buffSubstring)) {
-                for (const buff of buffPoint) {
-                  const buffedDamage = customRound((buff.buffedDamage / buff.totalDamage) * 100);
-                  if (buffedDamage === "0.0") {
-                    continue;
-                  }
-                  const icon = getSkillIcon(buff.sourceIcon || buff.icon);
-                  const bonus = buff.sourceIcon && buff.bonus ? `[${buff.bonus}%] ` : "";
-                  buffBreakdown += `<div class="flex min-w-[4.5rem] items-center gap-1 font-mono text-xs text-zinc-300">
-                    <img src="${format.encodeHTML(icon)}" alt="" class="size-5 rounded-sm"/>
-                    <span>${bonus}${buffedDamage}%</span>
-                  </div>`;
-                }
-              }
-            });
+            for (const buff of buffs) {
+              const buffedDamage = customRound(buff.percentages[param.dataIndex]);
+              if (buffedDamage === "0") continue;
+              const icon = getSkillIcon(buff.sourceIcon || buff.icon);
+              const bonus = buff.sourceIcon && buff.bonus ? `[${buff.bonus}%] ` : "";
+              buffBreakdown += `<div class="flex min-w-[4.5rem] items-center gap-1 font-mono text-xs text-zinc-300">
+                <img src="${format.encodeHTML(icon)}" alt="" class="size-5 rounded-sm"/>
+                <span>${bonus}${buffedDamage}%</span>
+              </div>`;
+            }
             buffToolTips.push(`<div class="mt-1.5 flex items-center gap-3 border-t border-zinc-700 pt-1.5">
               <span class="font-semibold">${param.marker}${format.encodeHTML(partyLabel)}</span>
               <div class="flex gap-1">${buffBreakdown}</div>
@@ -299,7 +214,7 @@ export function getSupportSynergiesOverTimeChart(
       splitLine: {
         show: false
       },
-      data: chartBuffs[0].data.map((d: [number, SupportSynergyDataPoint]) => d[0]),
+      data: times,
       boundaryGap: false,
       axisLabel: {
         color: "white"
@@ -332,6 +247,6 @@ export function getSupportSynergiesOverTimeChart(
         }
       }
     ],
-    series: [...buffSeries, ...chartBosses]
+    series
   };
 }

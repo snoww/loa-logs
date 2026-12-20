@@ -395,10 +395,6 @@ export const mergeSettings = (target: any, storageSettings: any) => {
     if (key in target) {
       const value = storageSettings[key];
       if (value === undefined) continue;
-      if (Array.isArray(target[key])) {
-        if (Array.isArray(value)) target[key] = [...value];
-        continue;
-      }
       if (typeof value === "object" && value !== null && typeof target[key] === "object" && target[key] !== null) {
         mergeSettings(target[key], value);
       } else if (value !== null) {

@@ -129,7 +129,7 @@ export interface PersonalBestLookupRequest<TCriteria> {
 }
 
 export class PersonalBestLookupController<TCriteria> {
-  private readonly cache = new Map<string, PersonalBest | null>();
+  private cached?: { key: string; pb: PersonalBest | null };
   private readonly fetchPersonalBest: (criteria: TCriteria) => Promise<PersonalBest | null>;
   private readonly onResult: (pb: PersonalBest | null) => void;
   private readonly onError: (err: unknown) => void;
@@ -146,17 +146,11 @@ export class PersonalBestLookupController<TCriteria> {
     this.onError = onError;
   }
 
-  sync(req: PersonalBestLookupRequest<TCriteria> | null): void {
+  sync(req: PersonalBestLookupRequest<TCriteria> | null, preserve = false): void {
     if (!req) {
       this.activeKey = "";
       this.requestId++;
       this.onResult(null);
-      return;
-    }
-
-    if (this.cache.has(req.key)) {
-      this.activeKey = req.key;
-      this.onResult(this.cache.get(req.key) ?? null);
       return;
     }
 
@@ -165,26 +159,24 @@ export class PersonalBestLookupController<TCriteria> {
     }
 
     this.activeKey = req.key;
-    this.onResult(null);
     const requestId = ++this.requestId;
+    if (this.cached?.key === req.key) {
+      this.onResult(this.cached.pb);
+      return;
+    }
+
+    if (!preserve) this.onResult(null);
     this.fetchPersonalBest(req.criteria)
       .then((pb) => {
-        if (requestId !== this.requestId || this.activeKey !== req.key) {
-          return;
-        }
-        this.cache.set(req.key, pb);
+        if (requestId !== this.requestId) return;
+        this.cached = { key: req.key, pb };
         this.onResult(pb);
       })
-      .catch((err) => {
-        if (requestId === this.requestId && this.activeKey === req.key) {
-          this.onResult(null);
-        }
-        this.onError(err);
-      });
+      .catch(this.onError);
   }
 
   invalidate(): void {
-    this.cache.clear();
+    this.cached = undefined;
     this.activeKey = "";
     this.requestId++;
   }

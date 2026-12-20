@@ -16,7 +16,7 @@ pub(crate) mod skill_windows;
 mod stat_type;
 mod status_tracker;
 #[cfg(test)]
-mod test_data;
+pub(crate) mod test_data;
 mod utils;
 
 use crate::api::{BanList, HeartBeatApi};
@@ -1558,11 +1558,9 @@ pub fn start(args: StartArgs) -> Result<()> {
             }
             PKTZoneObjectUnpublishNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTZoneObjectUnpublishNotify>().unwrap() {
-                    state.boss_timeline.unpublish_shields(
-                        pkt.object_id,
-                        packet_timestamp,
-                        fight_start,
-                    );
+                    state
+                        .boss_timeline
+                        .unpublish(pkt.object_id, packet_timestamp, fight_start);
                     state
                         .encounter
                         .remove_grab_actor(pkt.object_id, packet_timestamp);
@@ -1828,26 +1826,20 @@ fn update_party(
 }
 
 fn on_stat_change(state: &mut EncounterState, entity: &mut Entity, stats: &[StatPair], now: i64) {
+    // Notifications are partial. Missing HP must not be interpreted as zero.
+    let mut hp = None;
+    let mut max_hp = None;
     for stat in stats {
         entity.observe_stat(stat.stat_type, stat.value);
-    }
-    if entity.entity_type == EntityType::Boss {
-        // Notifications are partial. Missing HP must not be interpreted as zero.
-        let mut hp = None;
-        let mut max_hp = None;
-        for stat in stats {
-            if stat.stat_type == StatType::HP as u8 {
-                hp = Some(stat.value);
-            } else if stat.stat_type == StatType::MAX_HP as u8 {
-                max_hp = Some(stat.value);
-            }
-        }
-        if hp.is_some() || max_hp.is_some() {
-            state
-                .boss_timeline
-                .stat_change(entity, hp, max_hp, now, state.encounter.fight_start);
+        if stat.stat_type == StatType::HP as u8 {
+            hp = Some(stat.value);
+        } else if stat.stat_type == StatType::MAX_HP as u8 {
+            max_hp = Some(stat.value);
         }
     }
+    state
+        .boss_timeline
+        .stat_change(entity, hp, max_hp, now, state.encounter.fight_start);
 }
 
 fn on_npc_spawn(

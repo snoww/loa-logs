@@ -21,7 +21,6 @@
     IconUndo
   } from "#lib/icons.ts";
   import { misc, screenshot, settings } from "#lib/stores.svelte.js";
-  import { EntityType } from "#lib/types.ts";
   import { abbreviateNumber, takeScreenshot, timestampToMinutesAndSeconds } from "#lib/utils.ts";
 
   import LiveBossInfo from "./LiveBossInfo.svelte";

@@ -24,7 +24,6 @@ import { PersonalBestMatcher, selectPersonalBestBoss } from "#lib/utils/personal
 export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
   let revision = $state(0);
   let fightStart = 0;
-  let clearedStart = 0;
   let selectedKey = "";
   let target: { gate: GateMatch; bossNpcId: number } | undefined;
   let confirmed = false;
@@ -33,7 +32,7 @@ export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
     (pb) => {
       // For targets without a gate or guardian marker, wait for the backend's NPC grade check.
       if (pb) confirmed = true;
-      enc.personalBest = pb?.fightStart === fightStart ? null : pb;
+      if (pb?.fightStart !== fightStart) enc.personalBest = pb;
     },
     (error) => {
       void writeLog(`failed to load personal best: ${error}`).catch(console.error);
@@ -45,6 +44,7 @@ export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
     const encounter = enc.encounter;
     if (!encounter?.fightStart) return null;
     if (fightStart !== encounter.fightStart) {
+      controller.sync(null);
       fightStart = encounter.fightStart;
       confirmed = false;
       target = undefined;
@@ -103,36 +103,35 @@ export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
   $effect(() => {
     void revision;
     const request = lookupRequest();
-    // The save event can arrive before the final snapshot. Keep comparing to the pre-pull PB.
-    if (request && (enc.encounter?.cleared || clearedStart === fightStart)) {
+    if (request && enc.encounter?.cleared) {
       if (selectedKey !== request.key) controller.sync(null);
       return;
     }
+    // A delayed save can belong to a previous pull. Refresh without dropping the
+    // pre-pull comparison if this clear arrives before its final live snapshot.
+    controller.sync(request, selectedKey === request?.key);
     selectedKey = request?.key ?? "";
-    controller.sync(request);
   });
 
-  const prepared = new WeakMap<PersonalBest, PersonalBestMatcher>();
+  let reference: PersonalBest | null = null;
   let matcher: PersonalBestMatcher | undefined;
   let matchedStart = 0;
   $effect(() => {
     const pb = enc.personalBest;
     const encounter = enc.encounter;
     if (!pb || pb.isSupport || !encounter?.fightStart) {
+      reference = null;
       matcher = undefined;
       enc.personalBestMatch = null;
       return;
     }
-    let next = prepared.get(pb);
-    if (!next) {
-      next = new PersonalBestMatcher(pb);
-      prepared.set(pb, next);
-    }
-    if (matcher !== next || matchedStart !== encounter.fightStart) {
-      matcher = next;
-      matchedStart = encounter.fightStart;
+    if (!matcher || reference !== pb) {
+      reference = pb;
+      matcher = new PersonalBestMatcher(pb);
+    } else if (matchedStart !== encounter.fightStart) {
       matcher.reset();
     }
+    matchedStart = encounter.fightStart;
     const bosses = encounter.encounterDamageStats.misc?.bossProgress ?? [];
     enc.personalBestMatch = matcher.match(bosses, encounter.lastCombatPacket - matchedStart, encounter.cleared);
   });
@@ -140,8 +139,8 @@ export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
   onMount(() => {
     const listeners = [
       onClearEncounter(() => {
-        clearedStart = enc.encounter?.fightStart ?? 0;
         controller.invalidate();
+        revision++;
       }),
       onEncountersDeleted(() => {
         selectedKey = "";

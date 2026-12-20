@@ -1,9 +1,17 @@
-import { bossHpMap } from "#lib/constants/encounters.ts";
-import { BossHpLog, type DamageStats, type Entity, EntityType, type IdentityLogType, type IdentityLogTypeValue } from "#lib/types.ts";
 import { writeImage } from "@tauri-apps/plugin-clipboard-manager";
 import { check as checkUpdate } from "@tauri-apps/plugin-updater";
 import { snapdom } from "@zumer/snapdom";
 import { tick } from "svelte";
+
+import { bossHpMap } from "#lib/constants/encounters.ts";
+import {
+  BossHpLog,
+  type DamageStats,
+  type Entity,
+  EntityType,
+  type IdentityLogType,
+  type IdentityLogTypeValue
+} from "#lib/types.ts";
 
 import { checkBetaUpdate, writeLog } from "./api";
 import { addToast } from "./components/Toaster.svelte";
@@ -152,8 +160,7 @@ export function timestampToMinutesAndSeconds(
   showMs = false,
   extraPad = false
 ): string {
-  const hoursmillis = millis % (60 * 60 * 1000);
-  const minutes = Math.floor(hoursmillis / (60 * 1000));
+  const minutes = Math.floor(millis / (60 * 1000));
   const minutesmillis = millis % (60 * 1000);
   const sec = Math.floor(minutesmillis / 1000);
 

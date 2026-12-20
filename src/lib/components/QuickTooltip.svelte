@@ -1,6 +1,6 @@
 <script lang="ts">
   import { createTooltip, melt } from "@melt-ui/svelte";
-  import { getContext, onDestroy, onMount, type Snippet } from "svelte";
+  import { getContext, type Snippet } from "svelte";
   import { fade } from "svelte/transition";
 
   const isCompact = getContext<() => boolean>("compact-live-meter");
@@ -45,7 +45,9 @@
   // Attach before Melt's action so teardown releases its Escape listener before it unsubscribes.
   function tooltipVisibility() {
     forceVisible.set(true);
+    window.addEventListener("pointerout", handlePointerOut);
     return () => {
+      window.removeEventListener("pointerout", handlePointerOut);
       open.set(false);
       forceVisible.set(false);
     };
@@ -69,9 +71,6 @@
   const handlePointerOut = (event: PointerEvent) => {
     if (!event.relatedTarget) open.set(false);
   };
-
-  onMount(() => window.addEventListener("pointerout", handlePointerOut));
-  onDestroy(() => window.removeEventListener("pointerout", handlePointerOut));
 </script>
 
 {#if tooltip}

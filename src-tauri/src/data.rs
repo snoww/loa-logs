@@ -294,6 +294,48 @@ fn add_stat_origin_skills(buffs: &mut HashMap<u32, SkillBuffData>, data: StatOri
 }
 
 impl AssetPreloader {
+    #[cfg(test)]
+    pub(crate) fn initialize_database_test() {
+        static INIT: std::sync::Once = std::sync::Once::new();
+        INIT.call_once(|| {
+            let dir = Path::new(env!("CARGO_MANIFEST_DIR"));
+            #[cfg(feature = "meter-core")]
+            {
+                crate::live::test_data::initialize();
+                ENGRAVING_DATA
+                    .set(load_meter_data(dir, "Ability.json").unwrap())
+                    .unwrap();
+                NPC_DATA
+                    .set(load_meter_data(dir, "Npc.json").unwrap())
+                    .unwrap();
+                Self::load_encounter_maps(dir).unwrap();
+            }
+            #[cfg(not(feature = "meter-core"))]
+            Self::new(dir).unwrap();
+        });
+    }
+
+    fn load_encounter_maps(resource_dir: &Path) -> Result<()> {
+        GEM_SKILL_MAP.set({
+            let raw: HashMap<String, (String, String, Vec<u32>)> =
+                load_meter_data(resource_dir, "GemSkillGroup.json")?;
+            raw.into_iter()
+                .filter_map(|(key, entry)| key.parse::<u32>().ok().map(|id| (id, entry.2)))
+                .collect()
+        })?;
+        RAID_MAP.set({
+            let encounters: HashMap<String, HashMap<String, Vec<String>>> =
+                load_meter_data(resource_dir, "encounters.json")?;
+            encounters
+                .values()
+                .flat_map(|raid| raid.iter())
+                .flat_map(|(gate, bosses)| {
+                    bosses.iter().map(move |boss| (boss.clone(), gate.clone()))
+                })
+                .collect()
+        })
+    }
+
     pub fn new(resource_dir: &Path) -> Result<Self> {
         COMBAT_EFFECT_DATA.set(load_meter_data(resource_dir, "CombatEffect.json")?)?;
         ENGRAVING_DATA.set(load_meter_data(resource_dir, "Ability.json")?)?;
@@ -324,24 +366,7 @@ impl AssetPreloader {
             skill_windows.validate()?;
             SKILL_WINDOW_DATA.set(skill_windows)?;
         }
-        GEM_SKILL_MAP.set({
-            let raw: HashMap<String, (String, String, Vec<u32>)> =
-                load_meter_data(resource_dir, "GemSkillGroup.json")?;
-            raw.into_iter()
-                .filter_map(|(key, entry)| key.parse::<u32>().ok().map(|id| (id, entry.2)))
-                .collect()
-        })?;
-        RAID_MAP.set({
-            let encounters: HashMap<String, HashMap<String, Vec<String>>> =
-                load_meter_data(resource_dir, "encounters.json")?;
-            encounters
-                .values()
-                .flat_map(|raid| raid.iter())
-                .flat_map(|(gate, bosses)| {
-                    bosses.iter().map(move |boss| (boss.clone(), gate.clone()))
-                })
-                .collect()
-        })?;
+        Self::load_encounter_maps(resource_dir)?;
         SUPPORT_AP_GROUP.set(HashSet::from([
             101204, // bard
             101105, // paladin

@@ -6,11 +6,9 @@ import { bossHpMap } from "#lib/constants/encounters.ts";
 import { settings } from "#lib/stores.svelte.ts";
 import {
   BossHpLog,
-  EntityType,
   IncapacitationEventType,
   MiniSkill,
   OpenerSkill,
-  type DamageStats,
   type DeathInfo,
   type Entity,
   type Skill
@@ -30,7 +28,7 @@ import { chartTooltipTheme, defaultOptions } from "../charts";
 
 const colors = ["#cc338b", "#A020F0", "#FFA500", "#800000"];
 
-export function getLegendNames(players: Entity[]) {
+function getLegendNames(players: Entity[]) {
   if (!settings.app.general.showNames) {
     return players.map((player, i) => `${player.class} #${i + 1}`);
   }
@@ -38,76 +36,50 @@ export function getLegendNames(players: Entity[]) {
   return players.map((player) => (isNameValid(player.name) ? player.name : player.class));
 }
 
-export function getAllDeathInfo(chartablePlayers: Entity[], legendNames: string[], fightStart: number) {
-  const allDeathInfo: Record<string, DeathInfo[]> = {};
-  chartablePlayers.forEach((player, i) => {
-    if (player.isDead || player.damageStats.deathInfo) {
-      allDeathInfo[legendNames[i]] = getRelativeDeathInfo(player, fightStart);
-    }
-  });
-  return allDeathInfo;
-}
-
-export function getPlayerSeries(
-  chartablePlayers: Entity[],
-  legendNames: string[],
+export function getDpsChart(
+  players: Entity[],
+  bossHpLogs: [string, BossHpLog[]][],
   fightStart: number,
-  field: keyof DamageStats
+  field: "dpsAverage" | "dpsRolling10sAvg",
+  entities: Record<string, Entity>
 ) {
-  return chartablePlayers
-    .filter((e) => e.entityType === EntityType.PLAYER)
-    .map((player: Entity, i: number) => {
-      let markPoints = [];
-      if (player.isDead || player.damageStats.deathInfo) {
-        let deathInfo = getRelativeDeathInfo(player);
-        for (const death of deathInfo) {
-          const rounded = Math.ceil((death.deathTime - fightStart) / 1000 / 5) * 5;
-          const index =
-            field === "dpsRolling10sAvg" ? Math.ceil((death.deathTime - fightStart) / 1000) : Math.floor(rounded / 5);
-          markPoints.push({
-            name: "Death",
-            value: "💀",
-            coord: [index, player.damageStats[field][index]]
-          });
-        }
+  const interval = field === "dpsAverage" ? 5 : 1;
+  const length = players[0].damageStats[field].length;
+  const legendNames = getLegendNames(players);
+  const deathInfo: DeathInfo[][] = [];
+  const chartPlayers = players.map((player, i) => {
+    const markPoints = [];
+    if (player.isDead || player.damageStats.deathInfo) {
+      deathInfo[i] = getRelativeDeathInfo(player, fightStart);
+      for (const death of deathInfo[i]) {
+        const index = Math.ceil(death.deathTime / (interval * 1000));
+        markPoints.push({
+          name: "Death",
+          value: "💀",
+          coord: [index, player.damageStats[field][index]]
+        });
       }
-      return {
-        name: legendNames[i],
-        color: settings.classColors[player.class] || "gray",
-        type: "line",
-        data: player.damageStats[field],
-        showSymbol: false,
-        smooth: 0.1,
-        markPoint: {
-          data: markPoints
-        },
-        yAxisIndex: 0
-      };
-    });
-}
-
-export function getAveragePlayerSeries(chartablePlayers: Entity[], legendNames: string[], fightStart: number) {
-  return getPlayerSeries(chartablePlayers, legendNames, fightStart, "dpsAverage");
-}
-
-export function getRollingPlayerSeries(chartablePlayers: Entity[], legendNames: string[], fightStart: number) {
-  return getPlayerSeries(chartablePlayers, legendNames, fightStart, "dpsRolling10sAvg");
-}
-
-export function getAverageDpsChart(
-  chartablePlayers: Entity[],
-  legendNames: string[],
-  chartPlayers: any[],
-  chartBosses: any[],
-  deathInfo: Record<string, DeathInfo[]>,
-  entities?: Record<string, Entity>
-) {
+    }
+    return {
+      name: legendNames[i],
+      color: settings.classColors[player.class] || "gray",
+      type: "line",
+      data: player.damageStats[field],
+      showSymbol: false,
+      smooth: 0.1,
+      markPoint: {
+        data: markPoints
+      },
+      yAxisIndex: 0
+    };
+  });
+  const chartBosses = getBossHpSeries(bossHpLogs, length, interval);
   return {
     ...defaultOptions,
     legend: {
       top: 0,
       bottom: "auto",
-      data: legendNames,
+      data: [...legendNames, ...chartBosses.map((boss) => boss.name)],
       textStyle: {
         color: "white"
       },
@@ -120,15 +92,13 @@ export function getAverageDpsChart(
       },
       selector: true
     },
-    tooltip: getDpsTooltip(chartablePlayers.length, deathInfo, entities),
+    tooltip: getDpsTooltip(players.length, deathInfo, entities),
     xAxis: {
       type: "category",
       splitLine: {
         show: false
       },
-      data: Array.from({ length: chartablePlayers[0].damageStats.dpsAverage.length }, (_, i) =>
-        secondsToMinutesAndSeconds(i * 5)
-      ),
+      data: Array.from({ length }, (_, i) => secondsToMinutesAndSeconds(i * interval)),
       boundaryGap: false,
       axisLabel: {
         color: "white"
@@ -165,85 +135,13 @@ export function getAverageDpsChart(
   };
 }
 
-export function getRollingDpsChart(
-  chartablePlayers: Entity[],
-  legendNames: string[],
-  chartPlayers: any[],
-  chartBosses: any[],
-  deathInfo: Record<string, DeathInfo[]>,
-  entities?: Record<string, Entity>
-) {
-  return {
-    ...defaultOptions,
-    legend: {
-      top: 0,
-      bottom: "auto",
-      data: legendNames,
-      textStyle: {
-        color: "white"
-      },
-      type: "scroll",
-      width: "90%",
-      pageIconInactiveColor: "#313131",
-      pageIconColor: "#aaa",
-      pageTextStyle: {
-        color: "#aaa"
-      },
-      selector: true
-    },
-    tooltip: getDpsTooltip(chartablePlayers.length, deathInfo, entities),
-    xAxis: {
-      type: "category",
-      splitLine: {
-        show: false
-      },
-      data: Array.from({ length: chartablePlayers[0].damageStats.dpsRolling10sAvg.length }, (_, i) =>
-        secondsToMinutesAndSeconds(i)
-      ),
-      boundaryGap: false,
-      axisLabel: {
-        color: "white"
-      }
-    },
-    yAxis: [
-      {
-        type: "value",
-        splitLine: {
-          show: true,
-          lineStyle: {
-            color: "#333"
-          }
-        },
-        axisLabel: {
-          color: "white",
-          formatter(value: number) {
-            return abbreviateNumber(value);
-          }
-        }
-      },
-      {
-        type: "value",
-        splitLine: {
-          show: false
-        },
-        axisLabel: {
-          color: "white",
-          formatter: "{value}%"
-        }
-      }
-    ],
-    series: [...chartPlayers, ...chartBosses]
-  };
-}
-
-export function getBossHpSeries(bosses: [string, BossHpLog[]][], legendNames: string[], len: number, interval: number) {
+export function getBossHpSeries(bosses: [string, BossHpLog[]][], len: number, interval: number) {
   return bosses
     .filter((e) => e[1].length > 1)
     .sort((a, b) => {
       return a[1][0].time - b[1][0].time;
     })
     .map((entry, i) => {
-      legendNames.push(entry[0]);
       const max = Math.max(...entry[1].slice(0, 5).map((e) => e.p));
       // if boss starts off with more than 100% hp (e.g. mordum g3 hm 0x phase), we normalize the hp percent to 0-1
       // boss hp bar x will be inaccurate
@@ -267,20 +165,25 @@ export function getBossHpSeries(bosses: [string, BossHpLog[]][], legendNames: st
     });
 }
 
-export function getDetailedSkillLogChart(
+export function getSkillLogChart(
   player: Entity,
   lastCombatPacket: number,
   fightStart: number,
-  chartBosses: any[] = [],
-  entities?: Record<string, Entity>
+  log: "skillCastLog" | "castLog",
+  bossHpLogs: [string, BossHpLog[]][],
+  entities: Record<string, Entity>
 ) {
+  const detailed = log === "skillCastLog";
   const sortedSkills = Object.values(player.skills)
-    .filter((skill) => skill.skillCastLog.length > 0)
+    .filter((skill) => skill[log]?.length)
     .sort((a, b) => a.totalDamage - b.totalDamage);
   const skills = sortedSkills.map((skill) => skill.name);
-
-  const hasOverlays = chartBosses.length > 0;
-  const overlayNames = chartBosses.map((s: any) => s.name);
+  const length = Math.floor((lastCombatPacket - fightStart) / 1000) + 1;
+  const overlays = [
+    ...getBossHpSeries(bossHpLogs, length, 1),
+    ...getPlayerIncapSeries(player, fightStart, lastCombatPacket)
+  ].map((series) => ({ ...series, silent: true }));
+  const hasOverlays = detailed && overlays.length > 0;
 
   return {
     ...defaultOptions,
@@ -316,7 +219,7 @@ export function getDetailedSkillLogChart(
         zoomOnMouseWheel: false
       }
     ],
-    tooltip: getSkillTimelineTooltip(sortedSkills, "skillCastLog", entities),
+    tooltip: getSkillTimelineTooltip(sortedSkills, log, entities),
     legend: [
       {
         data: [...skills].reverse(),
@@ -335,7 +238,7 @@ export function getDetailedSkillLogChart(
       ...(hasOverlays
         ? [
             {
-              data: overlayNames,
+              data: overlays.map((series) => series.name),
               top: 30,
               bottom: "auto",
               textStyle: { color: "white" },
@@ -354,12 +257,7 @@ export function getDetailedSkillLogChart(
       splitLine: {
         show: false
       },
-      data: Array.from(
-        {
-          length: (lastCombatPacket - fightStart) / 1000
-        },
-        (_, i) => secondsToMinutesAndSeconds(i)
-      ),
+      data: Array.from({ length }, (_, i) => secondsToMinutesAndSeconds(i)),
       boundaryGap: false,
       axisLabel: {
         color: "white"
@@ -377,11 +275,7 @@ export function getDetailedSkillLogChart(
         axisLabel: {
           show: false
         },
-        data: skills.map((skill) => {
-          return {
-            value: skill
-          };
-        })
+        data: detailed ? skills : undefined
       },
       {
         type: "value",
@@ -397,17 +291,20 @@ export function getDetailedSkillLogChart(
     series: [
       ...sortedSkills.map((skill) => {
         return {
-          id: String(skill.id),
+          id: detailed ? String(skill.id) : undefined,
           name: skill.name,
           type: "scatter",
           symbol: "image://" + getSkillIcon(skill.icon),
           symbolSize: [20, 20],
           symbolKeepAspect: true,
           yAxisIndex: 0,
-          data: skill.skillCastLog.map((cast) => [timestampToMinutesAndSeconds(cast.timestamp), skill.name])
+          data: skill[log].map((cast) => [
+            timestampToMinutesAndSeconds(typeof cast === "number" ? cast : cast.timestamp),
+            skill.name
+          ])
         };
       }),
-      ...chartBosses
+      ...overlays
     ]
   };
 }
@@ -440,128 +337,6 @@ function getSkillTimelineTooltip(skills: Skill[], log: "skillCastLog" | "castLog
       casts.sort((a, b) => a.timestamp - b.timestamp);
       return getTimelineHeader(params[0].name, overlays) + casts.map((cast) => cast.html).join("");
     }
-  };
-}
-
-export function getBasicSkillLogChart(
-  player: Entity,
-  lastCombatPacket: number,
-  fightStart: number,
-  chartBosses: any[] = [],
-  entities?: Record<string, Entity>
-) {
-  const sortedSkills = Object.values(player.skills)
-    .filter((skill) => skill.castLog.length > 0)
-    .sort((a, b) => a.totalDamage - b.totalDamage);
-  const skills = sortedSkills.map((skill) => skill.name);
-
-  return {
-    ...defaultOptions,
-    grid: {
-      left: "2%",
-      right: "5%",
-      bottom: 70,
-      top: "10%",
-      outerBoundsMode: "same",
-      outerBoundsContain: "axisLabel"
-    },
-    dataZoom: [
-      {
-        type: "slider",
-        fillerColor: "rgba(80,80,80,.5)",
-        borderColor: "rgba(80,80,80,.5)",
-        handleStyle: {
-          color: "rgba(80,80,80,.5)"
-        },
-        moveHandleStyle: {
-          color: "rgba(136,136,136)"
-        }
-      },
-      {
-        type: "inside",
-        xAxisIndex: [0],
-        throttle: 50
-      },
-      {
-        type: "inside",
-        yAxisIndex: [0],
-        throttle: 50,
-        zoomOnMouseWheel: false
-      }
-    ],
-    tooltip: getSkillTimelineTooltip(sortedSkills, "castLog", entities),
-    legend: {
-      top: 0,
-      bottom: "auto",
-      data: [...skills].reverse(),
-      textStyle: {
-        color: "white"
-      },
-      type: "scroll",
-      width: "90%",
-      pageIconInactiveColor: "#313131",
-      pageIconColor: "#aaa",
-      pageTextStyle: {
-        color: "#aaa"
-      },
-      itemWidth: 20,
-      itemHeight: 20,
-      selector: true
-    },
-    xAxis: {
-      type: "category",
-      splitLine: {
-        show: false
-      },
-      data: Array.from(
-        {
-          length: (lastCombatPacket - fightStart) / 1000
-        },
-        (_, i) => secondsToMinutesAndSeconds(i)
-      ),
-      boundaryGap: false,
-      axisLabel: {
-        color: "white"
-      }
-    },
-    yAxis: [
-      {
-        type: "category",
-        splitLine: {
-          show: true,
-          lineStyle: {
-            color: "#333"
-          }
-        },
-        axisLabel: {
-          show: false
-        }
-      },
-      {
-        type: "value",
-        splitLine: {
-          show: false
-        },
-        axisLabel: {
-          color: "white",
-          formatter: "{value}%"
-        }
-      }
-    ],
-    series: [
-      ...sortedSkills.map((skill) => {
-        return {
-          name: skill.name,
-          type: "scatter",
-          symbol: "image://" + getSkillIcon(skill.icon),
-          symbolSize: [20, 20],
-          symbolKeepAspect: true,
-          yAxisIndex: 0,
-          data: skill.castLog.map((cast) => [timestampToMinutesAndSeconds(cast), skill.name])
-        };
-      }),
-      ...chartBosses
-    ]
   };
 }
 
@@ -628,7 +403,7 @@ export function getBossHpTooltip(param: any, entities?: Record<string, Entity>) 
   return `${param.marker}${format.encodeHTML(label)} &nbsp;${format.encodeHTML(value)}`;
 }
 
-function getDpsTooltip(playerCount: number, deathInfo: Record<string, DeathInfo[]>, entities?: Record<string, Entity>) {
+function getDpsTooltip(playerCount: number, deathInfo: DeathInfo[][], entities?: Record<string, Entity>) {
   return {
     ...chartTooltipTheme,
     trigger: "axis",
@@ -644,7 +419,7 @@ function getDpsTooltip(playerCount: number, deathInfo: Record<string, DeathInfo[
           continue;
         }
         const label = param.seriesName;
-        const isDead = deathInfo[label]?.some(
+        const isDead = deathInfo[param.seriesIndex]?.some(
           ({ deathTime, deadFor }) =>
             currentTimeMs >= deathTime && (deadFor == null || currentTimeMs <= deathTime + deadFor)
         );
@@ -668,13 +443,10 @@ function getDpsTooltip(playerCount: number, deathInfo: Record<string, DeathInfo[
 }
 
 function secondsToMinutesAndSeconds(seconds: number): string {
-  seconds = Math.round(seconds);
-  const minutes = Math.floor(seconds / 60);
-  const remainingSeconds = seconds % 60;
-  return `${minutes.toString().padStart(1, "0")}:${remainingSeconds.toString().padStart(2, "0")}`;
+  return timestampToMinutesAndSeconds(Math.round(seconds) * 1000);
 }
 
-export function getPlayerIncapSeries(player: Entity, fightStart: number, lastCombatPacket: number): any[] {
+function getPlayerIncapSeries(player: Entity, fightStart: number, lastCombatPacket: number): any[] {
   const incaps = player.damageStats.incapacitations;
   if (!incaps || incaps.length === 0) return [];
 
@@ -761,22 +533,15 @@ export function getPlayerIncapSeries(player: Entity, fightStart: number, lastCom
   return series;
 }
 
-export function timeStringToSeconds(time: string): number {
-  const split = time.split(":");
-  const minutes = +split[0];
-  const seconds = +split[1];
-  return minutes * 60 + seconds;
-}
-
-function getRelativeDeathInfo(entity: Entity, fightStart?: number): DeathInfo[] {
+function getRelativeDeathInfo(entity: Entity, fightStart: number): DeathInfo[] {
   if (entity.damageStats.deathInfo) {
     return entity.damageStats.deathInfo.map((death) => {
       return {
-        deathTime: death.deathTime - (fightStart || 0),
+        deathTime: death.deathTime - fightStart,
         deadFor: death.deadFor
       };
     });
   }
 
-  return [{ deathTime: entity.damageStats.deathTime - (fightStart || 0) }];
+  return [{ deathTime: entity.damageStats.deathTime - fightStart }];
 }

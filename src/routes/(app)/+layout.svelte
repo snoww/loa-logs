@@ -3,7 +3,7 @@
   import { getVersion } from "@tauri-apps/api/app";
   import { type UnlistenFn } from "@tauri-apps/api/event";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
-  import { onDestroy, onMount } from "svelte";
+  import { onMount } from "svelte";
 
   import { getSettings, onClearEncounter, onLatestEncounter, onRedirectUrl, writeLog } from "#lib/api.ts";
   // import BetaWelcome from "#lib/components/BetaWelcome.svelte";
@@ -14,11 +14,9 @@
   import { settings } from "#lib/stores.svelte.ts";
   import { checkForUpdate } from "#lib/utils.ts";
   import { registerShortcuts } from "#lib/utils/shortcuts.ts";
-  import { uploadLog } from "#lib/utils/sync.ts";
+  import { uploadLog, validateUploadToken } from "#lib/utils/sync.ts";
 
   let { children }: { children?: import("svelte").Snippet } = $props();
-
-  let events: Set<UnlistenFn> = new Set();
 
   $effect.pre(() => {
     settings.app.shortcuts.hideMeter;
@@ -35,36 +33,45 @@
   });
 
   onMount(() => {
+    if (settings.sync.auto && settings.sync.accessToken && !settings.sync.validToken) {
+      void validateUploadToken();
+    }
+
+    const events: UnlistenFn[] = [];
+    let destroyed = false;
+    function trackEvent(unlisten: UnlistenFn) {
+      if (destroyed) unlisten();
+      else events.push(unlisten);
+    }
+
     (async () => {
       await writeLog("loading app settings");
       let data = await getSettings();
+      if (destroyed) return;
       if (data) {
         settings.app = mergeWithDefaultSettings(data);
       }
       await writeLog("finished app settings setup");
 
-      let clearEncounterEvent = await onClearEncounter(async (event) => {
-        if (!settings.sync.auto) {
-          return;
-        }
-
-        await uploadLog(event.payload, false);
-      });
-      events.add(clearEncounterEvent);
-
-      let encounterUpdateEvent = await onLatestEncounter(async (event) => {
-        await goto("/logs/" + event.payload);
-        await showWindow();
-      });
-      let openUrlEvent = await onRedirectUrl(async (event) => {
-        await goto("/" + event.payload);
-        await showWindow();
-      });
-
-      events.add(encounterUpdateEvent);
-      events.add(openUrlEvent);
+      if (destroyed) return;
+      await Promise.all([
+        onClearEncounter(async (event) => {
+          if (settings.sync.auto && settings.sync.accessToken && settings.sync.validToken) {
+            await uploadLog(event.payload, false);
+          }
+        }).then(trackEvent),
+        onLatestEncounter(async (event) => {
+          await goto("/logs/" + event.payload);
+          await showWindow();
+        }).then(trackEvent),
+        onRedirectUrl(async (event) => {
+          await goto("/" + event.payload);
+          await showWindow();
+        }).then(trackEvent)
+      ]);
 
       let version = await getVersion();
+      if (destroyed) return;
       settings.app.general.betaChannel = version.toLowerCase().includes("beta");
       if (settings.version !== version) {
         settings.version = version;
@@ -76,11 +83,10 @@
     // check for app updates
     const interval = setInterval(() => checkForUpdate(settings.app.general.betaChannel), 60 * 15 * 1000);
     return () => {
+      destroyed = true;
+      events.forEach((unlisten) => unlisten());
       clearInterval(interval);
     };
-  });
-  onDestroy(() => {
-    events.forEach((unlisten) => unlisten());
   });
 
   async function showWindow() {

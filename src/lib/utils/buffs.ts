@@ -386,6 +386,7 @@ export const supportSkills = {
     362600, // Paladin
     212305, // Bard
     319503, // Artist
+    319504, // Artist
     485100 // Valkyrie
   ],
   hyperHat: [

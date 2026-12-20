@@ -1,44 +1,46 @@
 <script lang="ts">
-  import { createRadioGroup } from "@melt-ui/svelte";
+  import { onMount } from "svelte";
 
-  import { checkAccessToken, getSyncCandidates, writeLog } from "#lib/api.ts";
+  import { getSyncCandidates, writeLog } from "#lib/api.ts";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { addToast } from "#lib/components/Toaster.svelte";
   import { settings, syncProgress } from "#lib/stores.svelte.ts";
   import { LOA_BIBLE_URL } from "#lib/utils.ts";
-  import { uploadLog } from "#lib/utils/sync.ts";
+  import { uploadLog, validateUploadToken } from "#lib/utils/sync.ts";
   import { uploadSuccess, uploadTokenError } from "#lib/utils/toasts.ts";
 
   import Header from "../Header.svelte";
 
-  const {
-    elements: { root, item },
-    helpers: { isChecked }
-  } = createRadioGroup({
-    defaultValue: settings.sync.visibility
-  });
-
   let token: string = $state(settings.sync.accessToken || "");
   let timer: number | undefined;
-  const debounce = (v: string) => {
-    clearTimeout(timer);
-    timer = setTimeout(() => {
-      settings.sync.accessToken = v;
-    }, 750);
-  };
 
-  $effect.pre(() => {
-    const accessToken = settings.sync.accessToken;
-    (async () => {
-      const validToken = await checkAccessToken(accessToken).catch(() => false);
-      if (settings.sync.accessToken === accessToken) {
-        settings.sync.validToken = validToken;
+  function saveToken() {
+    timer = undefined;
+    settings.sync.accessToken = token;
+    void validateUploadToken();
+  }
+
+  function editToken(value: string) {
+    clearTimeout(timer);
+    token = value;
+    settings.sync.accessToken = "";
+    settings.sync.validToken = false;
+    timer = setTimeout(saveToken, 750);
+  }
+
+  onMount(() => {
+    void validateUploadToken();
+    return () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        saveToken();
       }
-    })();
+    };
   });
 
   async function syncPastLogs(force = false) {
-    if (!settings.sync.validToken) {
+    const accessToken = settings.sync.accessToken;
+    if (!accessToken || !settings.sync.validToken) {
       addToast(uploadTokenError);
       return;
     }
@@ -55,15 +57,25 @@
       const ids = await getSyncCandidates(force);
       syncProgress.total = ids.length;
 
+      let failures = 0;
       for (let i = 0; i < ids.length; i++) {
-        const upstream = await uploadLog(ids[i], true, true, force && i === 0);
-        if (upstream) {
+        if (syncProgress.stop || settings.sync.accessToken !== accessToken || !settings.sync.validToken) break;
+        syncProgress.message = "Processing logs... (" + (i + 1) + "/" + ids.length + ")";
+        const result = await uploadLog(ids[i], true, true, force && i === 0);
+        if (result.status === "unauthorized") break;
+        if (result.status === "skipped") continue;
+        if (result.status === "failed") {
+          // Allow an isolated bad log without retrying an outage for the whole batch.
+          if (++failures >= 3) {
+            syncProgress.message = "Stopped after 3 consecutive upload failures.";
+            return;
+          }
+          continue;
+        }
+        failures = 0;
+        if (result.status === "uploaded") {
           syncProgress.uploaded++;
           addToast(uploadSuccess);
-        }
-        syncProgress.message = "Processing logs... (" + i + "/" + ids.length + ")";
-        if (syncProgress.stop) {
-          break;
         }
       }
       if (syncProgress.uploaded > 0) {
@@ -119,13 +131,7 @@
     </div>
     <input
       type="password"
-      bind:value={
-        () => token,
-        (v) => {
-          token = v;
-          debounce(v);
-        }
-      }
+      bind:value={() => token, editToken}
       class="block w-80 rounded-lg border border-neutral-600 bg-neutral-700 text-xs text-neutral-300 placeholder-neutral-400 focus:border-accent-500 focus:ring-0"
       placeholder="paste access token"
     />

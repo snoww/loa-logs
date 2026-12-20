@@ -17,25 +17,19 @@
 
   let showReupload = $state(false);
 
-  async function forceReupload() {
-    showReupload = false;
-    sync = undefined;
-    await upload(true);
-  }
-
   async function upload(refreshSupportedBosses = false) {
-    if (!settings.sync.validToken) {
+    if (uploading) return;
+    showReupload = false;
+    if (!settings.sync.accessToken || !settings.sync.validToken) {
       addToast(uploadTokenError);
       return;
     }
     const id = page.params.id;
     uploading = true;
     try {
-      const upstream = await uploadLog(Number(id), true, false, refreshSupportedBosses);
-      if (page.params.id === id) {
-        sync = upstream;
-      }
-      if (upstream) {
+      const result = await uploadLog(Number(id), true, false, refreshSupportedBosses);
+      if (result.status === "uploaded") {
+        if (page.params.id === id) sync = result.id;
         addToast(uploadSuccess);
       }
     } finally {
@@ -55,11 +49,11 @@
     </QuickTooltip>
   </button>
   {#if encounter && encounter.cleared && encounter.difficulty}
-    {#if sync}
+    {#if sync && !uploading}
       {#if showReupload}
         <button
           class="rounded-lg px-2 py-0.5 text-sm text-nowrap transition hover:bg-neutral-800/40 focus:outline-hidden active:bg-accent-500/80"
-          onclick={() => forceReupload()}
+          onclick={() => upload(true)}
           onmouseleave={() => (showReupload = false)}
         >
           <QuickTooltip tooltip="Re-upload log" placement="top" class="flex items-center gap-1">

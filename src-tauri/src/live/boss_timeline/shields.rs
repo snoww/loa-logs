@@ -38,6 +38,17 @@ impl ShieldTracker {
     pub(super) fn remove(&mut self, id: u64) {
         self.active.retain(|&(target, _), _| target != id);
     }
+
+    pub(super) fn unpublish(&mut self, id: u64, boss: &mut BossTrack) {
+        // Visibility ended, but neither a break nor an expiry was observed.
+        self.active.retain(|&(target, _), active| {
+            if target != id {
+                return true;
+            }
+            boss.shields[active.index].removed = Some(boss.last_seen);
+            false
+        });
+    }
 }
 
 impl BossTimelineRecorder {
@@ -73,15 +84,7 @@ impl BossTimelineRecorder {
             return;
         }
         let time = elapsed(now, start);
-        let index = if let Some(actor) = self.active.get(&target.id) {
-            actor.index
-        } else {
-            self.observe_actor(target, now, start);
-            let Some(actor) = self.active.get(&target.id) else {
-                return;
-            };
-            actor.index
-        };
+        let index = self.actor_index(target, time);
         let track = &mut self.timeline.bosses[index];
         track.last_seen = time;
         let key = (effect.target_id, effect.instance_id);
@@ -133,30 +136,6 @@ impl BossTimelineRecorder {
                     last_decrease: false,
                 },
             );
-        }
-    }
-
-    pub(in crate::live) fn unpublish_shields(&mut self, id: u64, now: i64, start: i64) {
-        if self.shields.active.is_empty() {
-            return;
-        }
-        let Some(actor) = self.active.get(&id) else {
-            return;
-        };
-        // Visibility ended, but neither a break nor an expiry was observed.
-        let track = &mut self.timeline.bosses[actor.index];
-        if start == 0 {
-            self.shields.remove(id);
-            track.shields.clear();
-        } else {
-            self.shields.active.retain(|&(target, _), active| {
-                if target != id {
-                    return true;
-                }
-                track.last_seen = elapsed(now, start);
-                track.shields[active.index].removed = Some(track.last_seen);
-                false
-            });
         }
     }
 
@@ -217,7 +196,7 @@ mod tests {
             ..Default::default()
         };
         recorder.shield_applied(&boss, &effect, 1010, 1000);
-        recorder.unpublish_shields(boss.id, 1100, 1000);
+        recorder.unpublish(boss.id, 1100, 1000);
         recorder.spawn(&boss, 50, 100, 1200, 1000);
         recorder.shield_balance(&boss, &effect, 1300, 1000);
         let [track] = recorder.timeline.bosses.as_slice() else {

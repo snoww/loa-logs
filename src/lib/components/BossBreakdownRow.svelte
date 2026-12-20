@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { cubicOut } from "svelte/easing";
+  import { Tween } from "svelte/motion";
+
   import type { EntityState } from "#lib/entity.svelte.js";
   import { SkillState } from "#lib/skill.svelte.js";
   import { settings } from "#lib/stores.svelte.js";
   import type { Skill } from "#lib/types.ts";
   import { abbreviateNumberSplit, customRound, rgbLinearShadeAdjust } from "#lib/utils.ts";
-  import { cubicOut } from "svelte/easing";
-  import { Tween } from "svelte/motion";
 
   import MeterRowLabel, { getMeterRowFill } from "./MeterRowLabel.svelte";
   import QuickTooltip from "./QuickTooltip.svelte";

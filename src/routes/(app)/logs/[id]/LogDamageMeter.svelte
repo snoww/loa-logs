@@ -12,18 +12,7 @@
   import { hasStatSources } from "#lib/rdps-breakdown.ts";
   import { focusedCast, screenshot } from "#lib/stores.svelte.js";
   import { ChartType, type Encounter, type Entity, EntityType, MeterState, MeterTab } from "#lib/types.ts";
-  import {
-    getAllDeathInfo,
-    getAverageDpsChart,
-    getAveragePlayerSeries,
-    getBasicSkillLogChart,
-    getBossHpSeries,
-    getDetailedSkillLogChart,
-    getLegendNames,
-    getPlayerIncapSeries,
-    getRollingDpsChart,
-    getRollingPlayerSeries
-  } from "#lib/utils/dpsCharts.ts";
+  import { getBossHpSeries, getDpsChart, getSkillLogChart } from "#lib/utils/dpsCharts.ts";
   import { getSupportSynergiesOverTime, getSupportSynergiesOverTimeChart } from "#lib/utils/supportBuffCharts.ts";
 
   import LegacyLogRDPSBreakdown from "./LegacyLogRDPSBreakdown.svelte";
@@ -79,24 +68,49 @@
   }
 
   const hasSkillDetails = $derived(
-    Object.values(encounter.entities).some((e) =>
-      Object.values(e.skills).some((skill) => skill.skillCastLog?.length > 0)
-    )
+    player && Object.values(player.skills).some((skill) => skill.skillCastLog?.length > 0)
   );
 
-  let chartOptions: EChartsOptions = $state({});
   let chartablePlayers = $derived(
     Object.values(encounter.entities)
       .filter((e) => e.damageStats.damageDealt > 0 && e.entityType === EntityType.PLAYER && e.classId !== 0)
       .sort((a, b) => b.damageStats.damageDealt - a.damageStats.damageDealt)
   );
   let bossHpLogs = $derived(Object.entries(encounter.encounterDamageStats.bossHpLog || {}));
-  let legendNames = $derived(getLegendNames(chartablePlayers));
-  let buffChartLegend = $derived(enc.parties.map((_, i) => "Party " + (i + 1)));
   let buffChartSeries = $derived(
     getSupportSynergiesOverTime(enc, encounter.fightStart, encounter.lastCombatPacket, 5000)
   );
-  let buffChartBosses = $derived(getBossHpSeries(bossHpLogs, buffChartLegend, buffChartSeries[0].data.length, 5));
+  let buffChartBosses = $derived(getBossHpSeries(bossHpLogs, buffChartSeries.times.length, 5));
+
+  let chartOptions: EChartsOptions = $derived.by(() => {
+    const stats = chartablePlayers[0]?.damageStats;
+    if (!stats?.dpsAverage?.length || !stats.dpsRolling10sAvg?.length) return {};
+    const { fightStart, lastCombatPacket, entities } = encounter;
+    if (chartType === ChartType.SKILL_LOG && player?.entityType === EntityType.PLAYER) {
+      return getSkillLogChart(
+        player,
+        lastCombatPacket,
+        fightStart,
+        hasSkillDetails ? "skillCastLog" : "castLog",
+        bossHpLogs,
+        entities
+      );
+    }
+    if (chartType === ChartType.BRAND_BUFF) {
+      return getSupportSynergiesOverTimeChart(buffChartSeries, "_1_", buffChartBosses);
+    }
+    if (chartType === ChartType.AP_BUFF) {
+      return getSupportSynergiesOverTimeChart(buffChartSeries, "_0_", buffChartBosses);
+    }
+    if (chartType === ChartType.IDENTITY) {
+      return getSupportSynergiesOverTimeChart(buffChartSeries, "_2_", buffChartBosses);
+    }
+    if (chartType === ChartType.HYPER_BUFF) {
+      return getSupportSynergiesOverTimeChart(buffChartSeries, "_3_", buffChartBosses);
+    }
+    const field = chartType === ChartType.ROLLING_DPS ? "dpsRolling10sAvg" : "dpsAverage";
+    return getDpsChart(chartablePlayers, bossHpLogs, fightStart, field, entities);
+  });
 
   let chartDiv: HTMLElement | null = $state(null);
 
@@ -110,77 +124,6 @@
       });
     }
     return destroy;
-  });
-
-  $effect(() => {
-    if (
-      chartablePlayers.length > 0 &&
-      chartablePlayers[0]!.damageStats &&
-      chartablePlayers[0]!.damageStats.dpsAverage.length > 0 &&
-      chartablePlayers[0]!.damageStats.dpsRolling10sAvg.length > 0
-    ) {
-      let deathInfo = getAllDeathInfo(chartablePlayers, legendNames, encounter.fightStart);
-      if (chartType === ChartType.AVERAGE_DPS) {
-        let chartPlayers = getAveragePlayerSeries(chartablePlayers, legendNames, encounter.fightStart);
-        let bossChart = getBossHpSeries(bossHpLogs, legendNames, chartablePlayers[0].damageStats.dpsAverage.length, 5);
-        chartOptions = getAverageDpsChart(
-          chartablePlayers,
-          legendNames,
-          chartPlayers,
-          bossChart,
-          deathInfo,
-          encounter.entities
-        );
-      } else if (chartType === ChartType.ROLLING_DPS) {
-        let chartPlayers = getRollingPlayerSeries(chartablePlayers, legendNames, encounter.fightStart);
-        let bossChart = getBossHpSeries(
-          bossHpLogs,
-          legendNames,
-          chartablePlayers[0].damageStats.dpsRolling10sAvg.length,
-          1
-        );
-        chartOptions = getRollingDpsChart(
-          chartablePlayers,
-          legendNames,
-          chartPlayers,
-          bossChart,
-          deathInfo,
-          encounter.entities
-        );
-      } else if (chartType === ChartType.SKILL_LOG && player && player.entityType === EntityType.PLAYER) {
-        const skillLogLen = Math.floor((encounter.lastCombatPacket - encounter.fightStart) / 1000);
-        const skillLogLegend: string[] = [];
-        const skillLogBosses = [
-          ...getBossHpSeries(bossHpLogs, skillLogLegend, skillLogLen, 1),
-          ...getPlayerIncapSeries(player, encounter.fightStart, encounter.lastCombatPacket)
-        ].map((series) => ({ ...series, silent: true }));
-        if (hasSkillDetails) {
-          chartOptions = getDetailedSkillLogChart(
-            player,
-            encounter.lastCombatPacket,
-            encounter.fightStart,
-            skillLogBosses,
-            encounter.entities
-          );
-        } else {
-          chartOptions = getBasicSkillLogChart(
-            player,
-            encounter.lastCombatPacket,
-            encounter.fightStart,
-            skillLogBosses,
-            encounter.entities
-          );
-        }
-      } else if (chartType === ChartType.BRAND_BUFF) {
-        chartOptions = getSupportSynergiesOverTimeChart(buffChartLegend, buffChartSeries, "_1_", buffChartBosses);
-      } else if (chartType === ChartType.AP_BUFF) {
-        chartOptions = getSupportSynergiesOverTimeChart(buffChartLegend, buffChartSeries, "_0_", buffChartBosses);
-      } else if (chartType === ChartType.IDENTITY) {
-        chartOptions = getSupportSynergiesOverTimeChart(buffChartLegend, buffChartSeries, "_2_", buffChartBosses);
-      } else if (chartType === ChartType.HYPER_BUFF) {
-        chartOptions = getSupportSynergiesOverTimeChart(buffChartLegend, buffChartSeries, "_3_", buffChartBosses);
-      }
-    }
   });
 
   function setChartView() {
@@ -350,7 +293,7 @@
           {#if playerName === "" && meterState === MeterState.PARTY}
             {@render chartTab(ChartType.AVERAGE_DPS, "Average DPS")}
             {@render chartTab(ChartType.ROLLING_DPS, "10s DPS Window")}
-            {#if hasSkillDetails}
+            {#if enc.anySkillCastLog}
               {#if enc.anySupportBuff}
                 {@render chartTab(ChartType.AP_BUFF, "AP Buffs", true)}
               {/if}

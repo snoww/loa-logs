@@ -208,10 +208,14 @@ FROM sync_logs
 WHERE encounter_id = ? AND failed = false;";
 
 pub const INSERT_SYNC_LOGS: &str = r"
-INSERT OR REPLACE INTO sync_logs
+INSERT INTO sync_logs
 (encounter_id, upstream_id, failed)
 VALUES
-(?, ?, ?);
+(?, ?, ?)
+ON CONFLICT(encounter_id) DO UPDATE SET
+    upstream_id = excluded.upstream_id,
+    failed = excluded.failed
+WHERE NOT excluded.failed OR sync_logs.failed;
 ";
 
 pub const UPDATE_ENCOUNTER_SET_FAV_BY_ID: &str = "

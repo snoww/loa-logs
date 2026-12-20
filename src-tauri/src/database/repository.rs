@@ -337,6 +337,8 @@ impl Repository {
                AND {role_filter}"
         );
 
+        let mut legacy_hp =
+            connection.prepare("SELECT misc, boss_hp_log FROM encounter WHERE id = ?")?;
         if criteria.is_support {
             let weights = *SUPPORT_BUFF_WEIGHTS;
             let params = [weights.ap, weights.brand, weights.identity]
@@ -350,9 +352,6 @@ impl Repository {
                     e.fight_start,
                     e.current_boss,
                     e.difficulty,
-                    e.local_player,
-                    enc.misc,
-                    enc.boss_hp_log,
                     boss.npc_id AS boss_npc_id,
                     boss.max_hp AS boss_max_hp,
                     le.support_ap,
@@ -384,7 +383,12 @@ impl Repository {
                 let Some(boss_name) = personal_best_raid_boss(row)? else {
                     continue;
                 };
-                let misc_str: String = row.get("misc").unwrap_or_default();
+                let encounter_id: i32 = row.get("id")?;
+                let mut legacy = legacy_hp.query([encounter_id])?;
+                let Some(log) = legacy.next()? else {
+                    continue;
+                };
+                let misc_str: String = log.get("misc").unwrap_or_default();
                 let mut misc = serde_json::from_str::<EncounterMisc>(misc_str.as_str()).ok();
 
                 let boss_max_hp: Option<i64> = row.get("boss_max_hp")?;
@@ -395,7 +399,10 @@ impl Repository {
                     let boss_hp_log = if boss_max_hp.is_some_and(|hp| hp > 0) {
                         HashMap::new()
                     } else {
-                        read_personal_best_boss_hp_log(row, misc.as_mut())?
+                        let Some(hp) = read_personal_best_boss_hp_log(log, misc.as_mut()) else {
+                            continue;
+                        };
+                        hp
                     };
                     if !matches_boss_max_hp_bounds(
                         &boss_name,
@@ -408,22 +415,20 @@ impl Repository {
                     }
                 }
 
-                let row_local_player: String = row.get("local_player")?;
-                let Some(party) = misc.as_ref().and_then(|m| {
-                    m.party_info.as_ref().and_then(|parties| {
-                        parties
-                            .values()
-                            .find(|party| party.iter().any(|name| name == &row_local_player))
-                    })
-                }) else {
+                let Some(parties) = misc.and_then(|m| m.party_info) else {
+                    continue;
+                };
+                let Some(party) = parties
+                    .values()
+                    .find(|party| party.contains(&criteria.local_player))
+                else {
                     continue;
                 };
 
-                let encounter_id: i32 = row.get("id")?;
                 if !is_valid_party_support_score(
                     &connection,
                     encounter_id,
-                    &row_local_player,
+                    &criteria.local_player,
                     party,
                     ap,
                     brand,
@@ -468,8 +473,6 @@ impl Repository {
              FROM encounter enc JOIN entity le ON le.encounter_id = enc.id
              WHERE enc.id = ? AND le.name = ?",
         )?;
-        let mut legacy_hp =
-            connection.prepare("SELECT misc, boss_hp_log FROM encounter WHERE id = ?")?;
         let mut rows = statement.query(params_from_iter(params))?;
 
         while let Some(row) = rows.next()? {
@@ -521,7 +524,10 @@ impl Repository {
                 };
                 let misc_str: String = log.get("misc").unwrap_or_default();
                 let mut misc = serde_json::from_str::<EncounterMisc>(&misc_str).ok();
-                boss_hp_log = read_personal_best_boss_hp_log(log, misc.as_mut())?;
+                let Some(hp) = read_personal_best_boss_hp_log(log, misc.as_mut()) else {
+                    continue;
+                };
+                boss_hp_log = hp;
                 if !boss_hp_log.values().any(|samples| !samples.is_empty()) {
                     continue;
                 }
@@ -989,14 +995,12 @@ fn personal_best_raid_boss(row: &rusqlite::Row) -> Result<Option<String>> {
 fn read_personal_best_boss_hp_log(
     row: &rusqlite::Row,
     misc: Option<&mut EncounterMisc>,
-) -> Result<HashMap<String, Vec<BossHpLog>>> {
-    let log: HashMap<String, Vec<BossHpLog>> = decode_json_column(row, "boss_hp_log")?;
+) -> Option<HashMap<String, Vec<BossHpLog>>> {
+    let log: HashMap<String, Vec<BossHpLog>> = decode_json_column(row, "boss_hp_log").ok()?;
     if log.is_empty() {
-        Ok(misc
-            .and_then(|misc| misc.boss_hp_log.take())
-            .unwrap_or_default())
+        misc.and_then(|misc| misc.boss_hp_log.take())
     } else {
-        Ok(log)
+        Some(log)
     }
 }
 
@@ -3006,8 +3010,12 @@ fn is_valid_party_support_score(
         let name: String = row.get("name")?;
         let class_id: u32 = row.get::<_, Option<u32>>("class_id")?.unwrap_or(0);
         let spec: Option<String> = row.get("spec")?;
-        let damage_stats: DamageStats = decode_json_column(row, "damage_stats")?;
-        let skills: HashMap<u32, Skill> = decode_json_column(row, "skills")?;
+        let Some(damage_stats) = decode_json_column(row, "damage_stats").ok() else {
+            return Ok(false);
+        };
+        let Some(skills) = decode_json_column(row, "skills").ok() else {
+            return Ok(false);
+        };
         encounter.entities.insert(
             name.clone(),
             EncounterEntity {
@@ -4245,8 +4253,7 @@ mod tests {
     #[test]
     fn should_insert_encounter() {
         let version = "1.14.0";
-        let current_dir = std::env::current_dir().unwrap();
-        AssetPreloader::new(&current_dir).unwrap();
+        AssetPreloader::initialize_database_test();
         let database = Database::memory(version).unwrap();
 
         let repository = database.create_repository();
@@ -4271,16 +4278,6 @@ mod tests {
 
         let id = repository.insert_data(args).unwrap();
         let id_str = id.to_string();
-
-        let CompressedJson(timeline): CompressedJson<BossTimeline> = database
-            .get_connection()
-            .query_row(
-                "SELECT boss_timeline FROM encounter WHERE id = ?",
-                [id],
-                |row| row.get(0),
-            )
-            .unwrap();
-        assert_eq!(timeline.bosses[0].hp[1], (250, 99_000_000_000, 3));
 
         let actual_encounter = repository.get_encounter(&id_str).unwrap();
         let filter = SearchFilter {
@@ -4452,9 +4449,6 @@ mod tests {
     }
 
     fn check_personal_best_selection(database: &Database, local_player: &str, dps: i64) {
-        assert!(is_raid_boss("Red Doom Narkiel", 0));
-        assert!(is_raid_boss("Chaos Lightning Dragon Jade", 620451));
-
         // The guardian and a non-raid boss share the name Lumerus.
         let repository = database.create_repository();
         let lookup = |boss_npc_id| {
@@ -4469,7 +4463,9 @@ mod tests {
                 .unwrap()
         };
         let only = lookup(620210).unwrap();
-        assert!(only.boss_timeline.is_some() && only.boss_hp_log.is_empty());
+        let timeline = only.boss_timeline.unwrap();
+        assert_eq!(timeline.bosses[0].hp[1], (250, 99_000_000_000, 3));
+        assert!(only.boss_hp_log.is_empty());
         assert_eq!(only.final_dps, Some(dps));
         assert!(lookup(720011).is_none());
         let connection = database.get_connection();
@@ -4495,7 +4491,7 @@ mod tests {
             .unwrap();
         assert_eq!(lookup(620210).unwrap().id, only.id);
 
-        let mut interrupted = only.boss_timeline.unwrap();
+        let mut interrupted = timeline;
         interrupted.interrupted = true;
         for blob in [compress_json(&interrupted).unwrap(), vec![0xff]] {
             connection

@@ -41,29 +41,25 @@ enum UploadResponse {
 }
 
 #[command]
-pub async fn check_access_token(access_token: String) -> bool {
+pub async fn check_access_token(access_token: String) -> Result<bool> {
     if access_token.is_empty() {
-        return false;
+        return Ok(false);
     }
-    match CLIENT
+    let response = CLIENT
         .get(format!("{API_URL}/auth/validate"))
         .header("access_token", access_token)
         .send()
         .await
-    {
-        Ok(response) => response.status().is_success(),
-        Err(error) => {
-            warn!("could not validate upload token: {error}");
-            false
-        }
+        .context("could not validate upload token")?;
+    match response.status() {
+        StatusCode::OK => Ok(true),
+        StatusCode::UNAUTHORIZED => Ok(false),
+        status => Err(anyhow::anyhow!("could not validate upload token: {status}").into()),
     }
 }
 
-async fn supported_boss(boss: &str, difficulty: &str, refresh: bool) -> reqwest::Result<bool> {
+async fn supported_boss(boss: &str, difficulty: &str) -> reqwest::Result<bool> {
     let mut cache = BOSSES.lock().await;
-    if refresh {
-        *cache = None;
-    }
     if cache.is_none() {
         let bosses = CLIENT
             .get(format!("{API_URL}/logs/upload/bosses"))
@@ -99,6 +95,10 @@ pub async fn upload_log(
     access_token: String,
     refresh_supported_bosses: bool,
 ) -> Result<UploadResult> {
+    // The first log in a forced batch can be skipped before checking boss support.
+    if refresh_supported_bosses {
+        *BOSSES.lock().await = None;
+    }
     let reader = repository.inner().clone();
     let encounter = spawn_blocking(move || reader.get_encounter(&id.to_string()))
         .await
@@ -125,7 +125,7 @@ pub async fn upload_log(
     }
 
     let boss = encounter.current_boss_name.clone();
-    match supported_boss(&boss, difficulty, refresh_supported_bosses).await {
+    match supported_boss(&boss, difficulty).await {
         Ok(false) => {
             return Ok(UploadResult::Skipped {
                 message: "Boss not supported for upload",

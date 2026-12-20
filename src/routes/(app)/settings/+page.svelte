@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { createDialog, createRadioGroup, createSlider, melt } from "@melt-ui/svelte";
+  import { onMount } from "svelte";
+  import { writable } from "svelte/store";
+  import { fade } from "svelte/transition";
+
   import {
     checkStartOnBoot,
     relaunchApp,
@@ -9,14 +14,10 @@
     setStartOnBoot,
     stopNineveh
   } from "#lib/api.ts";
-  import { addToast } from "#lib/components/Toaster.svelte";
   import { maxCompactColumns, minCompactColumns, compactColumns, type CompactColumn } from "#lib/compactColumns.ts";
+  import { addToast } from "#lib/components/Toaster.svelte";
   import { settings } from "#lib/stores.svelte.ts";
   import { networkSettingsChanged } from "#lib/utils/toasts.ts";
-  import { createDialog, createRadioGroup, createSlider, melt } from "@melt-ui/svelte";
-  import { onMount } from "svelte";
-  import { writable } from "svelte/store";
-  import { fade } from "svelte/transition";
 
   import Header from "../Header.svelte";
   import ClassColors from "./ClassColors.svelte";
