@@ -1,6 +1,6 @@
 <div class="rounded-md flex space-x-2 items-center">
   <div class="text-lg font-semibold text-white">
-    v1.55.1 - December 17th, 2026
+    v1.55.2 - December 23rd, 2026
   </div>
   <div class="bg-accent-500 px-2 font-medium rounded-md text-white">
     New
@@ -17,10 +17,13 @@
 
 #### NEW FEATURES
 
-- updated meter for multi-crit patch
-- added multi-crit %, multi-crit dmg %, effective crit % columns (configurable in settings)
+- added new experimental live meter layout (settings > meter > live meter layout > new)
+- added optional wayland overlay for mini meter on linux (thanks to InheritNode)
 
 #### BUG FIXES AND IMPROVEMENTS
 
-- hovering skill cast chart now shows tooltip
-- all skill effects are now recorded in skill cast charts
+- improved pb comparisons and should be more accurate overall, however pb stats will be reset sorry :/
+- average dps chart now shows 1s intervals for new logs
+- improved chart tooltips in logs
+- improved skill cast details ui
+- improved log uploading performance
