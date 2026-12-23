@@ -208,9 +208,10 @@ mod tests {
     use serde_json::{Value, json};
 
     #[test]
-    fn upload_keeps_cast_timestamps_and_totals_but_drops_detailed_hits() {
+    fn upload_keeps_damage_buckets_and_cast_totals_but_drops_detailed_hits() {
         let mut encounter = Encounter::default();
         let mut player = EncounterEntity::default();
+        player.damage_stats.damage_per_second = vec![0, 500];
         player.skills.insert(
             42,
             Skill {
@@ -229,9 +230,21 @@ mod tests {
             },
         );
         encounter.entities.insert("Player".into(), player);
+        let mut legacy = EncounterEntity::default();
+        legacy.damage_stats.dps_average = vec![80, 120];
+        legacy.damage_stats.dps_rolling_10s_avg = vec![50, 90];
+        encounter.entities.insert("Legacy".into(), legacy);
 
         let body = upload_body(encounter).unwrap();
         let payload: Value = serde_json::from_reader(GzDecoder::new(&body[..])).unwrap();
+        let stats = &payload["entities"]["Player"]["damageStats"];
+        assert_eq!(stats["damagePerSecond"], json!([0, 500]));
+        assert!(stats.get("dpsAverage").is_none());
+        assert!(stats.get("dpsRolling10sAvg").is_none());
+        let old_stats = &payload["entities"]["Legacy"]["damageStats"];
+        assert!(old_stats.get("damagePerSecond").is_none());
+        assert_eq!(old_stats["dpsAverage"], json!([80, 120]));
+        assert_eq!(old_stats["dpsRolling10sAvg"], json!([50, 90]));
         let skill = &payload["entities"]["Player"]["skills"]["42"];
         assert_eq!(skill["castLog"], json!([100]));
         assert_eq!(skill["totalDamage"], 500);

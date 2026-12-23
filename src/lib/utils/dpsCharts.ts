@@ -1,3 +1,4 @@
+import type { CustomSeriesOption } from "echarts/charts";
 import { format } from "echarts/core";
 import Heap from "heap-js";
 
@@ -9,7 +10,7 @@ import {
   IncapacitationEventType,
   MiniSkill,
   OpenerSkill,
-  type DeathInfo,
+  type Encounter,
   type Entity,
   type Skill
 } from "#lib/types.ts";
@@ -28,6 +29,53 @@ import { chartTooltipTheme, defaultOptions } from "../charts";
 
 const colors = ["#cc338b", "#A020F0", "#FFA500", "#800000"];
 
+function withDpsCurves(player: Entity, encounter: Encounter, averageInterval: number): Entity {
+  const buckets = player.damageStats.damagePerSecond;
+  if (!buckets?.length) return player;
+
+  const { fightStart, lastCombatPacket } = encounter;
+  const { intermissionStart, intermissionEnd } = encounter.encounterDamageStats.misc ?? {};
+  const totals = [0];
+  for (const damage of buckets) totals.push(totals[totals.length - 1] + damage);
+
+  const dpsAverage = [];
+  const lastSecond = Math.floor((lastCombatPacket - fightStart) / 1000);
+  for (let t = 0; t < buckets.length && t <= lastSecond; t += averageInterval) {
+    // The recorded total includes damage in the final partial second.
+    if (t === lastSecond && player.damageStats.dps != null) {
+      dpsAverage.push(player.damageStats.dps);
+      continue;
+    }
+    const paused =
+      intermissionStart != null && intermissionEnd != null
+        ? Math.max(0, Math.min(fightStart + t * 1000, intermissionEnd) - Math.max(fightStart, intermissionStart))
+        : 0;
+    const elapsed = Math.max(1, Math.trunc((t * 1000 - paused) / 1000));
+    dpsAverage.push(Math.trunc(totals[t + 1] / elapsed));
+  }
+
+  // Bucket zero contains opening hits, then each bucket covers (t - 1, t].
+  const dpsRolling10sAvg = Array.from({ length: buckets.length - 1 }, (_, t) => {
+    const start = t <= 5 ? 0 : t - 4;
+    const end = Math.min(t + 6, buckets.length);
+    return Math.trunc((totals[end] - totals[start]) / 10);
+  });
+
+  return { ...player, damageStats: { ...player.damageStats, dpsAverage, dpsRolling10sAvg } };
+}
+
+export function getDpsRoster(players: Entity[], encounter: Encounter) {
+  const hasCurves = ({ damageStats }: Entity) =>
+    !!damageStats.dpsAverage?.length && !!damageStats.dpsRolling10sAvg?.length;
+  const averageInterval = players.some((player) => !player.damageStats.damagePerSecond?.length && hasCurves(player))
+    ? 5
+    : 1;
+  return {
+    averageInterval,
+    players: players.map((player) => withDpsCurves(player, encounter, averageInterval)).filter(hasCurves)
+  };
+}
+
 function getLegendNames(players: Entity[]) {
   if (!settings.app.general.showNames) {
     return players.map((player, i) => `${player.class} #${i + 1}`);
@@ -40,31 +88,42 @@ export function getDpsChart(
   players: Entity[],
   bossHpLogs: [string, BossHpLog[]][],
   fightStart: number,
+  lastCombatPacket: number,
   field: "dpsAverage" | "dpsRolling10sAvg",
-  entities: Record<string, Entity>
+  entities: Record<string, Entity>,
+  averageInterval: number
 ) {
-  const interval = field === "dpsAverage" ? 5 : 1;
-  const length = players[0].damageStats[field].length;
+  const interval = field === "dpsAverage" ? averageInterval : 1;
+  const length = players[0]?.damageStats[field]?.length ?? 0;
+  const times = Array.from({ length }, (_, i) => i * interval);
+  const lastTick = times[length - 1];
+  const endTime = Math.floor((lastCombatPacket - fightStart) / 1000);
+  const useFinalDps = interval === 5 && Math.abs(endTime - lastTick) < interval;
+  if (useFinalDps) {
+    // Older averages may round the final tick up to the next second.
+    if (endTime > lastTick) times.push(endTime);
+    else times[length - 1] = endTime;
+  }
   const legendNames = getLegendNames(players);
-  const deathInfo: DeathInfo[][] = [];
+  const deathInfo = getRelativeDeathInfo(players, fightStart, lastCombatPacket);
+  const deathSeries: CustomSeriesOption[] = [];
   const chartPlayers = players.map((player, i) => {
+    const values = player.damageStats[field] ?? [];
+    const data =
+      useFinalDps && values.length >= times.length - 1 && player.damageStats.dps != null
+        ? [...values.slice(0, times.length - 1), player.damageStats.dps]
+        : values;
     const markPoints = [];
-    if (player.isDead || player.damageStats.deathInfo) {
-      deathInfo[i] = getRelativeDeathInfo(player, fightStart);
-      for (const death of deathInfo[i]) {
-        const index = Math.ceil(death.deathTime / (interval * 1000));
-        markPoints.push({
-          name: "Death",
-          value: "💀",
-          coord: [index, player.damageStats[field][index]]
-        });
-      }
+    for (const { start } of deathInfo[i]) {
+      const index = times.findIndex((time) => time >= start);
+      if (index < 0 || index >= data.length) continue;
+      markPoints.push({ name: "Death", value: "💀", coord: [index, data[index]] });
     }
-    return {
+    const line = {
       name: legendNames[i],
       color: settings.classColors[player.class] || "gray",
       type: "line",
-      data: player.damageStats[field],
+      data,
       showSymbol: false,
       smooth: 0.1,
       markPoint: {
@@ -72,14 +131,20 @@ export function getDpsChart(
       },
       yAxisIndex: 0
     };
+    const segmented = getDeathSeries(deathInfo[i], line, times, interval);
+    if (!segmented) return line;
+    deathSeries.push(segmented);
+    // Keep the original samples for the axis tooltip and markers, drawing the stroke only once.
+    return { ...line, lineStyle: { opacity: 0 } };
   });
-  const chartBosses = getBossHpSeries(bossHpLogs, length, interval);
+  const chartBosses = getBossHpSeries(bossHpLogs, times.length, interval, times.at(-1));
   return {
     ...defaultOptions,
     legend: {
       top: 0,
       bottom: "auto",
       data: [...legendNames, ...chartBosses.map((boss) => boss.name)],
+      lineStyle: { opacity: 1 },
       textStyle: {
         color: "white"
       },
@@ -92,13 +157,13 @@ export function getDpsChart(
       },
       selector: true
     },
-    tooltip: getDpsTooltip(players.length, deathInfo, entities),
+    tooltip: getDpsTooltip(deathInfo, entities),
     xAxis: {
       type: "category",
       splitLine: {
         show: false
       },
-      data: Array.from({ length }, (_, i) => secondsToMinutesAndSeconds(i * interval)),
+      data: times.map(secondsToMinutesAndSeconds),
       boundaryGap: false,
       axisLabel: {
         color: "white"
@@ -131,11 +196,66 @@ export function getDpsChart(
         }
       }
     ],
-    series: [...chartPlayers, ...chartBosses]
+    series: [...chartPlayers, ...chartBosses, ...deathSeries]
   };
 }
 
-export function getBossHpSeries(bosses: [string, BossHpLog[]][], len: number, interval: number) {
+function getDeathSeries(
+  deaths: ChartDeath[],
+  line: { name: string; color: string; data: number[]; smooth: number },
+  times: number[],
+  interval: number
+): CustomSeriesOption | undefined {
+  const last = Math.min(line.data.length, times.length) - 1;
+  if (!deaths.length || last < 1) return;
+  const segments: { start: number; end: number; dead: boolean }[] = [];
+  let cursor = 0;
+  for (const { start, end } of deaths.toSorted((a, b) => a.start - b.start)) {
+    if (end == null || start >= times[last] || end <= cursor) continue;
+    if (cursor < start) segments.push({ start: cursor, end: start, dead: false });
+    segments.push({ start: Math.max(cursor, start), end, dead: true });
+    cursor = end;
+  }
+  if (!segments.length) return;
+  if (cursor < times[last]) segments.push({ start: cursor, end: times[last], dead: false });
+
+  return {
+    name: line.name,
+    type: "custom",
+    silent: true,
+    animation: false,
+    clip: true,
+    tooltip: { trigger: "none" },
+    encode: { x: -1, y: -1 },
+    data: segments.map(({ start }) => start),
+    renderItem({ dataIndex }, api) {
+      const { start, end, dead } = segments[dataIndex];
+      // Interpolate death and revival between DPS samples, including the shorter final interval.
+      const pointAt = (time: number) => {
+        const i = Math.min(Math.floor(time / interval), last - 1);
+        const fraction = Math.min(1, (time - times[i]) / (times[i + 1] - times[i]));
+        const [x, y] = api.coord([i, line.data[i]]);
+        const [nextX, nextY] = api.coord([i + 1, line.data[i + 1]]);
+        return [x + fraction * (nextX - x), y + fraction * (nextY - y)];
+      };
+      const points = [pointAt(start)];
+      const final = pointAt(end);
+      if (points[0][0] === final[0]) return;
+      for (let i = Math.floor(start / interval) + 1; i < last && times[i] < end; i++) {
+        points.push(api.coord([i, line.data[i]]));
+      }
+      points.push(final);
+      return {
+        type: "polyline",
+        shape: { points, smooth: line.smooth },
+        style: { fill: "none", stroke: line.color, lineWidth: 2, lineCap: "round", lineDash: dead ? [1, 8] : false },
+        emphasis: { style: { lineWidth: 3 } }
+      };
+    }
+  };
+}
+
+export function getBossHpSeries(bosses: [string, BossHpLog[]][], len: number, interval: number, endTimeSec?: number) {
   return bosses
     .filter((e) => e[1].length > 1)
     .sort((a, b) => {
@@ -146,7 +266,7 @@ export function getBossHpSeries(bosses: [string, BossHpLog[]][], len: number, in
       // if boss starts off with more than 100% hp (e.g. mordum g3 hm 0x phase), we normalize the hp percent to 0-1
       // boss hp bar x will be inaccurate
       const log = max > 1 ? entry[1].map((e) => new BossHpLog(e.time, e.hp, normalize(e.p, 0, max))) : entry[1];
-      const resample = resampleData(log, interval, len);
+      const resample = resampleData(log, interval, len, endTimeSec);
       const data = resample.map((e) => {
         return [secondsToMinutesAndSeconds(e.time), customRound(e.p * 100, 1)];
       });
@@ -403,25 +523,27 @@ export function getBossHpTooltip(param: any, entities?: Record<string, Entity>) 
   return `${param.marker}${format.encodeHTML(label)} &nbsp;${format.encodeHTML(value)}`;
 }
 
-function getDpsTooltip(playerCount: number, deathInfo: DeathInfo[][], entities?: Record<string, Entity>) {
+type ChartDeath = { start: number; end?: number; ongoing?: boolean };
+
+function getDpsTooltip(deathInfo: ChartDeath[][], entities?: Record<string, Entity>) {
   return {
     ...chartTooltipTheme,
     trigger: "axis",
     formatter(params: any[]) {
       const time = params[0].name;
-      const currentTimeMs = timeToSeconds(time) * 1000;
+      const currentTime = timeToSeconds(time);
       const bosses: string[] = [];
       const players: { dps: number; html: string }[] = [];
       let totalDps = 0;
       for (const param of params) {
-        if (param.seriesIndex >= playerCount) {
+        if (param.seriesIndex >= deathInfo.length) {
           bosses.push(getBossHpTooltip(param, entities));
           continue;
         }
         const label = param.seriesName;
-        const isDead = deathInfo[param.seriesIndex]?.some(
-          ({ deathTime, deadFor }) =>
-            currentTimeMs >= deathTime && (deadFor == null || currentTimeMs <= deathTime + deadFor)
+        const isDead = deathInfo[param.seriesIndex].some(
+          ({ start, end, ongoing }) =>
+            currentTime >= start && (ongoing || (end == null ? currentTime === start : currentTime < end))
         );
         const dps = Number(param.value);
         totalDps += dps;
@@ -533,15 +655,23 @@ function getPlayerIncapSeries(player: Entity, fightStart: number, lastCombatPack
   return series;
 }
 
-function getRelativeDeathInfo(entity: Entity, fightStart: number): DeathInfo[] {
-  if (entity.damageStats.deathInfo) {
-    return entity.damageStats.deathInfo.map((death) => {
-      return {
-        deathTime: death.deathTime - fightStart,
-        deadFor: death.deadFor
-      };
-    });
-  }
-
-  return [{ deathTime: entity.damageStats.deathTime - fightStart }];
+function getRelativeDeathInfo(players: Entity[], fightStart: number, lastCombatPacket: number): ChartDeath[][] {
+  return players.map((player) => {
+    const { deathInfo, deathTime } = player.damageStats;
+    const deaths = deathInfo?.length ? deathInfo : player.isDead ? [{ deathTime }] : [];
+    const result: ChartDeath[] = [];
+    for (const death of deaths) {
+      if (death.deathTime < fightStart || death.deathTime >= lastCombatPacket) continue;
+      const start = (death.deathTime - fightStart) / 1000;
+      if (death.deadFor != null) {
+        if (death.deadFor <= 0) continue;
+        result.push({ start, end: (death.deathTime + death.deadFor - fightStart) / 1000 });
+      } else if (player.isDead && death === deathInfo?.at(-1)) {
+        result.push({ start, end: (lastCombatPacket - fightStart) / 1000, ongoing: true });
+      } else {
+        result.push({ start });
+      }
+    }
+    return result;
+  });
 }

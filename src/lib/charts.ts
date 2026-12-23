@@ -1,4 +1,4 @@
-import { LineChart, ScatterChart, PieChart } from "echarts/charts";
+import { CustomChart, LineChart, ScatterChart, PieChart } from "echarts/charts";
 import {
   DatasetComponent,
   DataZoomComponent,
@@ -24,6 +24,7 @@ echarts.use([
   LegendComponent,
   MarkLineComponent,
   MarkPointComponent,
+  CustomChart,
   SVGRenderer,
   LineChart,
   ScatterChart,

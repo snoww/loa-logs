@@ -262,28 +262,19 @@ export function formatMinutes(minutesDecimal: number): string {
   return result;
 }
 
-export function resampleData(data: Array<BossHpLog>, interval = 5, length: number) {
+export function resampleData(data: Array<BossHpLog>, interval = 5, length: number, endTimeSec?: number) {
   const resampledData: Array<BossHpLog> = [];
-  let last = null;
-  const lastTime = data[data.length - 1].time;
-
-  const dataMap = data.reduce((map, obj) => {
-    map.set(obj.time, obj);
-    return map;
-  }, new Map<number, BossHpLog>());
+  // Saved readings can arrive out of order. Keep the last reading for each second.
+  const samples = data.toSorted((a, b) => a.time - b.time);
+  const lastTime = samples.at(-1)?.time ?? -1;
+  let next = 0;
 
   for (let i = 0; i < length; i++) {
-    const time = i * interval;
-    if (time > lastTime) {
-      break;
-    }
-    if (dataMap.has(time)) {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      last = dataMap.get(time)!;
-    } else if (last === null) {
-      continue;
-    }
-    resampledData.push(new BossHpLog(time, last.hp, last.p));
+    const time = i === length - 1 && endTimeSec != null ? endTimeSec : i * interval;
+    if (time > lastTime) break;
+    while (next < samples.length && samples[next].time <= time) next++;
+    const last = samples[next - 1];
+    if (last) resampledData.push(new BossHpLog(time, last.hp, last.p));
   }
 
   return resampledData;

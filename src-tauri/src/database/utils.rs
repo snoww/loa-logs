@@ -4,12 +4,11 @@ use flate2::write::GzEncoder;
 use hashbrown::HashMap;
 use semver::Version;
 use serde::Serialize;
-use std::cmp::{Ordering, max};
+use std::cmp::max;
 use std::collections::BTreeMap;
 use std::io::Write;
 use std::str::FromStr;
 
-use crate::constants::{WINDOW_MS, WINDOW_S};
 use crate::data::{ENGRAVING_DATA, GEM_SKILL_MAP};
 use crate::database::sql_types::{CompressedJson, JsonColumn};
 use crate::models::*;
@@ -403,31 +402,21 @@ pub fn update_entity_stats(
 ) {
     let duration = fight_end - fight_start - intermission_duration;
     let duration_seconds = max(duration / 1000, 1);
-    let intervals = generate_intervals(fight_start, fight_end);
 
     if entity.entity_type == EntityType::Player {
-        let fight_start_sec = fight_start / 1000;
-        let fight_end_sec = fight_end / 1000;
-        let intermission_sec = intermission_ms.map(|(start, end)| (start / 1000, end / 1000));
-
         if let Some(player_log) = damage_log.get(&entity.name) {
-            for interval in intervals {
-                let start = fight_start + interval - WINDOW_MS;
-                let end = fight_start + interval + WINDOW_MS;
-                let damage = sum_in_range(player_log, start, end);
-                entity
-                    .damage_stats
-                    .dps_rolling_10s_avg
-                    .push(damage / (WINDOW_S * 2));
-            }
-
-            entity.damage_stats.dps_average =
-                calculate_average_dps(player_log, fight_start_sec, fight_end_sec, intermission_sec);
+            entity.damage_stats.damage_per_second =
+                damage_per_second(player_log, fight_start, fight_end);
         }
 
         if rdps_valid && let Some(player_ndps_log) = ndps_damage_log.get(&entity.name) {
-            entity.damage_stats.ndps_average =
-                calculate_ndps_curve(player_ndps_log, fight_start, fight_end, intermission_ms);
+            entity.damage_stats.ndps_average = calculate_average_dps(
+                player_ndps_log.iter().copied(),
+                fight_start,
+                fight_end,
+                intermission_ms,
+                true,
+            );
         }
 
         // let mut buffed_damage = 0;
@@ -624,56 +613,36 @@ pub fn apply_cast_logs(
     }
 }
 
-pub fn calculate_average_dps(
-    data: &[(i64, i64)],
-    start_time: i64,
-    end_time: i64,
-    intermission: Option<(i64, i64)>,
-) -> Vec<i64> {
-    let step = 5;
-    let mut results = vec![0; ((end_time - start_time) / step + 1) as usize];
-    let mut current_sum = 0;
-    let mut data_iter = data.iter();
-    let mut current_data = data_iter.next();
-    let intermission = intermission
-        .filter(|(start, end)| end > start)
-        .map(|(start, end)| (max(start, start_time), end.min(end_time)))
-        .filter(|(start, end)| end > start);
-
-    for t in (start_time..=end_time).step_by(step as usize) {
-        while let Some((timestamp, value)) = current_data {
-            if *timestamp / 1000 <= t {
-                current_sum += value;
-                current_data = data_iter.next();
-            } else {
-                break;
-            }
-        }
-
-        let paused_time = if let Some((inter_start, inter_end)) = intermission {
-            if t < inter_start {
-                0
-            } else if t >= inter_end {
-                inter_end - inter_start
-            } else {
-                t - inter_start + 1
-            }
-        } else {
-            0
-        };
-
-        let elapsed = max((t - start_time + 1) - paused_time, 1);
-        results[((t - start_time) / step) as usize] = current_sum / elapsed;
+fn damage_per_second(hits: &[(i64, i64)], fight_start: i64, fight_end: i64) -> Vec<i64> {
+    // Index 0 is opening damage. Bucket t covers (t - 1, t], including a partial last second.
+    let duration = (fight_end - fight_start).max(0);
+    let mut buckets = vec![0; (duration as usize).div_ceil(1000) + 1];
+    for &(timestamp, damage) in hits {
+        let elapsed = (timestamp - fight_start).clamp(0, duration) as usize;
+        buckets[elapsed.div_ceil(1000)] += damage;
     }
-
-    results
+    buckets
 }
 
-pub fn calculate_ndps_curve(
-    data: &[(i64, i64)],
+pub fn average_dps_from_buckets(
+    buckets: &[i64],
     fight_start: i64,
     fight_end: i64,
     intermission_ms: Option<(i64, i64)>,
+) -> Vec<i64> {
+    let samples = buckets
+        .iter()
+        .enumerate()
+        .map(|(t, &damage)| (fight_start + t as i64 * 1000, damage));
+    calculate_average_dps(samples, fight_start, fight_end, intermission_ms, false)
+}
+
+fn calculate_average_dps(
+    mut data: impl Iterator<Item = (i64, i64)>,
+    fight_start: i64,
+    fight_end: i64,
+    intermission_ms: Option<(i64, i64)>,
+    include_final_sample: bool,
 ) -> Vec<i64> {
     if fight_end < fight_start {
         return Vec::new();
@@ -686,18 +655,17 @@ pub fn calculate_ndps_curve(
         .filter(|(start, end)| end > start);
 
     let regular_steps = (fight_end - fight_start) / step_ms;
-    let has_tail_sample = (fight_end - fight_start) % step_ms != 0;
+    let has_tail_sample = include_final_sample && (fight_end - fight_start) % step_ms != 0;
     let mut results = Vec::with_capacity((regular_steps + 1 + i64::from(has_tail_sample)) as usize);
 
     let mut current_sum = 0;
-    let mut data_iter = data.iter();
-    let mut current_data = data_iter.next();
+    let mut current_data = data.next();
 
     let mut sample_at = |t_ms: i64, drain_all: bool| {
         while let Some((timestamp, value)) = current_data {
-            if drain_all || *timestamp <= t_ms {
+            if drain_all || timestamp <= t_ms {
                 current_sum += value;
-                current_data = data_iter.next();
+                current_data = data.next();
             } else {
                 break;
             }
@@ -721,7 +689,7 @@ pub fn calculate_ndps_curve(
 
     for step_idx in 0..=regular_steps {
         let t_ms = fight_start + step_idx * step_ms;
-        let is_final = !has_tail_sample && step_idx == regular_steps;
+        let is_final = include_final_sample && t_ms == fight_end;
         sample_at(t_ms, is_final);
     }
 
@@ -741,39 +709,6 @@ pub fn get_damage_without_hyper_or_special(e: &EncounterEntity) -> i64 {
         .map(|s| s.total_damage)
         .sum::<i64>();
     e.damage_stats.damage_dealt - hyper - special
-}
-
-pub fn generate_intervals(start: i64, end: i64) -> Vec<i64> {
-    if start >= end {
-        return Vec::new();
-    }
-
-    (0..end - start).step_by(1_000).collect()
-}
-
-pub fn sum_in_range(vec: &[(i64, i64)], start: i64, end: i64) -> i64 {
-    let start_idx = binary_search_left(vec, start);
-    let end_idx = binary_search_left(vec, end + 1);
-
-    vec[start_idx..end_idx]
-        .iter()
-        .map(|&(_, second)| second)
-        .sum()
-}
-
-pub fn binary_search_left(vec: &[(i64, i64)], target: i64) -> usize {
-    let mut left = 0;
-    let mut right = vec.len();
-
-    while left < right {
-        let mid = left + (right - left) / 2;
-        match vec[mid].0.cmp(&target) {
-            Ordering::Less => left = mid + 1,
-            _ => right = mid,
-        }
-    }
-
-    left
 }
 
 pub fn get_engravings(engraving_ids: &Option<Vec<u32>>) -> Option<Vec<String>> {
@@ -809,6 +744,35 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn damage_buckets_preserve_chart_boundaries_and_late_hits() {
+        let mut player = EncounterEntity {
+            entity_type: EntityType::Player,
+            ..Default::default()
+        };
+        let hits = vec![
+            (1_800, 80),
+            (6_800, 420),
+            (6_801, 460),
+            (11_801, 740),
+            (14_101, 300),
+        ];
+        let log = HashMap::from([(player.name.clone(), hits)]);
+        let pause = Some((7_800, 9_800));
+
+        update_entity_stats(&mut player, 1_800, 14_100, 2_000, pause, &log, &log, true);
+        let stats = &player.damage_stats;
+        assert_eq!(
+            stats.damage_per_second,
+            [80, 0, 0, 0, 0, 420, 460, 0, 0, 0, 0, 740, 0, 300]
+        );
+        assert_eq!(
+            average_dps_from_buckets(&stats.damage_per_second, 1_800, 14_100, pause),
+            [80, 100, 120]
+        );
+        assert_eq!(stats.ndps_average, [80, 100, 120, 200]);
+    }
 
     #[test]
     fn encounter_preview_extreme_filter_includes_specific_difficulties() {

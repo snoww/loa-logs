@@ -457,7 +457,7 @@ impl Repository {
         // Rank only metadata. A clear with a missing nDPS curve can still win on DPS.
         let query = format!(
             "WITH candidates AS (
-                SELECT e.id, e.fight_start, enc.last_combat_packet, e.current_boss, e.difficulty,
+                SELECT e.id, e.fight_start, enc.last_combat_packet, e.duration, e.current_boss, e.difficulty,
                        e.my_ndps, e.my_dps, enc.boss_timeline IS NOT NULL AS has_timeline,
                        boss.npc_id AS boss_npc_id, boss.max_hp AS boss_max_hp
                 {matching_encounters}
@@ -499,11 +499,34 @@ impl Repository {
                 None
             };
 
-            let Some(damage_stats) = decode_json_column::<DamageStats>(data, "damage_stats").ok()
+            let Some(mut damage_stats) =
+                decode_json_column::<DamageStats>(data, "damage_stats").ok()
             else {
                 continue;
             };
             let use_ndps: bool = row.get("use_ndps")?;
+            let fight_start: i64 = row.get("fight_start")?;
+            let last_combat_packet: i64 = row.get("last_combat_packet")?;
+            if !use_ndps && !damage_stats.damage_per_second.is_empty() {
+                // Preview duration excludes intermission. Only those pulls need to read misc.
+                let duration: i64 = row.get("duration")?;
+                let intermission = if duration < last_combat_packet - fight_start {
+                    connection.query_row(
+                        "SELECT json_extract(misc, '$.intermissionStart'), json_extract(misc, '$.intermissionEnd')
+                         FROM encounter WHERE id = ?",
+                        [id],
+                        |row| Result::Ok(row.get::<_, Option<i64>>(0)?.zip(row.get(1)?)),
+                    )?
+                } else {
+                    None
+                };
+                damage_stats.dps_average = average_dps_from_buckets(
+                    &damage_stats.damage_per_second,
+                    fight_start,
+                    last_combat_packet,
+                    intermission,
+                );
+            }
             let curve = if use_ndps {
                 &damage_stats.ndps_average
             } else {
@@ -542,9 +565,7 @@ impl Repository {
                 continue;
             }
 
-            let fight_start: i64 = row.get("fight_start")?;
-            let last_combat_packet: i64 = row.get("last_combat_packet")?;
-            // The legacy DPS curve ends on a five-second sample and has no fight-end sample.
+            // The DPS curve ends on a five-second sample and has no fight-end sample.
             let curve_end_seconds = (use_ndps && last_combat_packet > fight_start)
                 .then(|| (last_combat_packet - fight_start) as f64 / 1000.0);
             let (ndps_average, dps_average) = if use_ndps {
@@ -4258,6 +4279,14 @@ mod tests {
 
         let repository = database.create_repository();
         let mut args = build_args(version);
+        let start = args.encounter.fight_start;
+        args.intermission_start = Some(start + 1_000);
+        args.intermission_end = Some(start + 3_000);
+        args.encounter.duration -= 2_000;
+        args.damage_log.insert(
+            args.encounter.local_player.clone(),
+            vec![(start, 900), (start + 5_000, 600)],
+        );
         args.boss_timeline = Some(BossTimeline {
             bosses: vec![BossTrack {
                 npc_id: 620210,
@@ -4280,6 +4309,21 @@ mod tests {
         let id_str = id.to_string();
 
         let actual_encounter = repository.get_encounter(&id_str).unwrap();
+        let buckets = &actual_encounter.entities[&actual_encounter.local_player]
+            .damage_stats
+            .damage_per_second;
+        assert_eq!(&buckets[..6], &[900, 0, 0, 0, 0, 600]);
+        let CompressedJson(stored): CompressedJson<serde_json::Value> = database
+            .get_connection()
+            .query_row(
+                "SELECT damage_stats FROM entity WHERE encounter_id = ? AND name = ?",
+                params![id, actual_encounter.local_player],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(stored.get("dpsAverage").is_none());
+        assert!(stored.get("dpsRolling10sAvg").is_none());
+
         let filter = SearchFilter {
             bosses: vec![],
             min_duration: 10,
@@ -4409,8 +4453,7 @@ mod tests {
             assert!(actual.damage_stats.damage_dealt > 0);
             assert!(actual.damage_stats.hyper_awakening_damage > 0);
             assert!(actual.damage_stats.dps > 0);
-            assert!(actual.damage_stats.dps_average.len() > 0);
-            assert!(actual.damage_stats.dps_rolling_10s_avg.len() > 0);
+            assert!(!actual.damage_stats.damage_per_second.is_empty());
             assert!(actual.damage_stats.damage_taken > 0);
             assert!(actual.damage_stats.shields_given > 0);
             assert!(!actual.damage_stats.shields_given_by.is_empty());
@@ -4463,6 +4506,7 @@ mod tests {
                 .unwrap()
         };
         let only = lookup(620210).unwrap();
+        assert_eq!(only.dps_average[1], 500);
         let timeline = only.boss_timeline.unwrap();
         assert_eq!(timeline.bosses[0].hp[1], (250, 99_000_000_000, 3));
         assert!(only.boss_hp_log.is_empty());
@@ -4478,6 +4522,20 @@ mod tests {
                 .unwrap();
             assert_eq!(lookup(620210).is_some(), expected);
         }
+
+        // A pre-bucket encounter must keep its saved curves in both read paths.
+        let old_stats = json!({"dpsAverage": [42, 37], "dpsRolling10sAvg": [10, 19]});
+        connection
+            .execute(
+                "UPDATE entity SET damage_stats = ? WHERE encounter_id = ? AND name = ?",
+                params![compress_json(&old_stats).unwrap(), only.id, local_player],
+            )
+            .unwrap();
+        let old = repository.get_encounter(&only.id.to_string()).unwrap();
+        let stats = &old.entities[local_player].damage_stats;
+        assert_eq!(stats.dps_rolling_10s_avg, [10, 19]);
+        assert_eq!(stats.dps_average, [42, 37]);
+        assert_eq!(lookup(620210).unwrap().dps_average, [42, 37]);
 
         // A higher legacy nDPS clear loses even to a single timeline with only a DPS curve.
         let mut legacy = build_args("1.14.0");

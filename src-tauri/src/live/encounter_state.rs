@@ -5757,6 +5757,7 @@ impl EncounterState {
             death_info: stats.death_info.clone(),
             boss_hp_at_death: stats.boss_hp_at_death,
             dps: stats.dps,
+            damage_per_second: Vec::new(),
             dps_average: Vec::new(),
             ndps_average: Vec::new(),
             dps_rolling_10s_avg: Vec::new(),

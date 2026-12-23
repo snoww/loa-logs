@@ -12,7 +12,7 @@
   import { hasStatSources } from "#lib/rdps-breakdown.ts";
   import { focusedCast, screenshot } from "#lib/stores.svelte.js";
   import { ChartType, type Encounter, type Entity, EntityType, MeterState, MeterTab } from "#lib/types.ts";
-  import { getBossHpSeries, getDpsChart, getSkillLogChart } from "#lib/utils/dpsCharts.ts";
+  import { getBossHpSeries, getDpsChart, getDpsRoster, getSkillLogChart } from "#lib/utils/dpsCharts.ts";
   import { getSupportSynergiesOverTime, getSupportSynergiesOverTimeChart } from "#lib/utils/supportBuffCharts.ts";
 
   import LegacyLogRDPSBreakdown from "./LegacyLogRDPSBreakdown.svelte";
@@ -71,11 +71,12 @@
     player && Object.values(player.skills).some((skill) => skill.skillCastLog?.length > 0)
   );
 
-  let chartablePlayers = $derived(
+  const players = $derived(
     Object.values(encounter.entities)
       .filter((e) => e.damageStats.damageDealt > 0 && e.entityType === EntityType.PLAYER && e.classId !== 0)
       .sort((a, b) => b.damageStats.damageDealt - a.damageStats.damageDealt)
   );
+  const roster = $derived(getDpsRoster(players, encounter));
   let bossHpLogs = $derived(Object.entries(encounter.encounterDamageStats.bossHpLog || {}));
   let buffChartSeries = $derived(
     getSupportSynergiesOverTime(enc, encounter.fightStart, encounter.lastCombatPacket, 5000)
@@ -83,8 +84,7 @@
   let buffChartBosses = $derived(getBossHpSeries(bossHpLogs, buffChartSeries.times.length, 5));
 
   let chartOptions: EChartsOptions = $derived.by(() => {
-    const stats = chartablePlayers[0]?.damageStats;
-    if (!stats?.dpsAverage?.length || !stats.dpsRolling10sAvg?.length) return {};
+    if (!roster.players.length) return {};
     const { fightStart, lastCombatPacket, entities } = encounter;
     if (chartType === ChartType.SKILL_LOG && player?.entityType === EntityType.PLAYER) {
       return getSkillLogChart(
@@ -109,7 +109,15 @@
       return getSupportSynergiesOverTimeChart(buffChartSeries, "_3_", buffChartBosses);
     }
     const field = chartType === ChartType.ROLLING_DPS ? "dpsRolling10sAvg" : "dpsAverage";
-    return getDpsChart(chartablePlayers, bossHpLogs, fightStart, field, entities);
+    return getDpsChart(
+      roster.players,
+      bossHpLogs,
+      fightStart,
+      lastCombatPacket,
+      field,
+      entities,
+      roster.averageInterval
+    );
   });
 
   let chartDiv: HTMLElement | null = $state(null);

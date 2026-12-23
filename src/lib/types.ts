@@ -599,9 +599,10 @@ export interface DamageStats {
   deathTime: number;
   deathInfo?: DeathInfo[];
   dps: number;
-  dpsAverage: [number, number];
+  damagePerSecond?: number[];
+  dpsAverage?: number[];
   ndpsAverage?: number[];
-  dpsRolling10sAvg: [number, number];
+  dpsRolling10sAvg?: number[];
   rdpsDamageReceived: number;
   rdpsDamageReceivedSupport: number;
   rdpsDamageGiven: number;

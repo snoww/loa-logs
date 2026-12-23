@@ -124,11 +124,14 @@ pub struct DamageStats {
     #[serde(skip)]
     pub boss_hp_at_death: Option<i64>,
     pub dps: i64,
-    #[serde(default)]
+    // Stored and uploaded as buckets, expanded into chart curves for display.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub damage_per_second: Vec<i64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dps_average: Vec<i64>,
     #[serde(default)]
     pub ndps_average: Vec<i64>,
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub dps_rolling_10s_avg: Vec<i64>,
     #[serde(default)]
     pub rdps_damage_received: i64,
