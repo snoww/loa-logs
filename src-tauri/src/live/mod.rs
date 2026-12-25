@@ -41,7 +41,7 @@ use chrono::Utc;
 use hashbrown::HashMap;
 use log::{info, warn};
 use meter_decryption::PacketProcessResult;
-use meter_defs::{GamePacket, IntoLoaPacket, defs::*};
+use meter_defs::{BiSerializable, GamePacket, IntoLoaPacket, defs::*};
 use nineveh_formats::ipc::{
     ConnectionId, IPCClientToServerMessage, IPCServerToClientMessage, PacketAction, PacketDirection,
 };
@@ -434,22 +434,28 @@ pub fn start(args: StartArgs) -> Result<()> {
                     state.on_counterattack(entity);
                 }
             }
-            PKTDeathNotify::OPCODE => {
-                if let Some(pkt) = packet.try_parse::<PKTDeathNotify>().unwrap()
-                    && let Some(entity) = entity_tracker.entities.get_mut(&pkt.target_id)
-                {
-                    debug_print!(
-                        "death: {}, {}, {}",
-                        entity.name,
-                        entity.entity_type,
-                        entity.id
-                    );
-                    entity.npc_action = None;
-                    entity.active_skill_cast = None;
-                    state
-                        .boss_timeline
-                        .death(pkt.target_id, packet_timestamp, fight_start);
-                    state.on_death(entity);
+            opcode @ (PKTPCDeathNotify::OPCODE | PKTDeathNotify::OPCODE) => {
+                match death_event(opcode, &packet.body, &mut entity_tracker.entities) {
+                    Some(DeathEvent::Died(entity)) => {
+                        let recorded = state.on_death(entity, packet_timestamp);
+                        if recorded || entity.entity_type != EntityType::Player {
+                            debug_print!(
+                                "death: {}, {}, {}",
+                                entity.name,
+                                entity.entity_type,
+                                entity.id
+                            );
+                            entity.npc_action = None;
+                            entity.active_skill_cast = None;
+                            state
+                                .boss_timeline
+                                .death(entity.id, packet_timestamp, fight_start);
+                        }
+                    }
+                    Some(DeathEvent::Recovered(player)) => {
+                        state.on_revive(player, packet_timestamp, None)
+                    }
+                    None => {}
                 }
             }
             PKTIdentityGaugeChangeNotify::OPCODE => {
@@ -916,6 +922,7 @@ pub fn start(args: StartArgs) -> Result<()> {
                     entity_tracker.infer_entity_class_from_skill(&mut entity, pkt.skill_id);
                     let should_buffer_for_startup =
                         state.startup_barrier_active() && entity.entity_type == EntityType::Player;
+                    state.on_player_skill(&entity, pkt.source_id, pkt.skill_id, packet_timestamp);
                     let timestamp = Utc::now().timestamp_millis();
                     startup_event_seq += 1;
                     if should_buffer_for_startup {
@@ -987,6 +994,7 @@ pub fn start(args: StartArgs) -> Result<()> {
                     entity_tracker.infer_entity_class_from_skill(&mut entity, pkt.skill_id);
                     let should_buffer_for_startup =
                         state.startup_barrier_active() && entity.entity_type == EntityType::Player;
+                    state.on_player_skill(&entity, pkt.source_id, pkt.skill_id, packet_timestamp);
                     let tripod_index =
                         pkt.skill_option_data
                             .tripod_index
@@ -1825,6 +1833,39 @@ fn update_party(
         .collect()
 }
 
+enum DeathEvent<'a> {
+    Died(&'a mut Entity),
+    Recovered(&'a Entity),
+}
+
+fn death_event<'a>(
+    opcode: u16,
+    body: &[u8],
+    entities: &'a mut HashMap<u64, Entity>,
+) -> Option<DeathEvent<'a>> {
+    const PC_LIFE_STATE_NONE: u8 = 0;
+    const PC_LIFE_STATE_COMA: u8 = 1;
+
+    match opcode {
+        PKTDeathNotify::OPCODE => {
+            let packet = PKTDeathNotify::from_bytes(body).ok()?;
+            entities.get_mut(&packet.target_id).map(DeathEvent::Died)
+        }
+        PKTPCDeathNotify::OPCODE => {
+            let packet = PKTPCDeathNotify::from_bytes(body).ok()?;
+            let player = entities
+                .get_mut(&packet.target_id)
+                .filter(|entity| entity.entity_type == EntityType::Player)?;
+            match packet.life_state {
+                PC_LIFE_STATE_COMA => Some(DeathEvent::Died(player)),
+                PC_LIFE_STATE_NONE => Some(DeathEvent::Recovered(player)),
+                _ => None,
+            }
+        }
+        _ => None,
+    }
+}
+
 fn on_stat_change(state: &mut EncounterState, entity: &mut Entity, stats: &[StatPair], now: i64) {
     // Notifications are partial. Missing HP must not be interpreted as zero.
     let mut hp = None;
@@ -1836,6 +1877,9 @@ fn on_stat_change(state: &mut EncounterState, entity: &mut Entity, stats: &[Stat
         } else if stat.stat_type == StatType::MAX_HP as u8 {
             max_hp = Some(stat.value);
         }
+    }
+    if entity.entity_type == EntityType::Player && hp.is_some() {
+        state.on_revive(entity, now, hp);
     }
     state
         .boss_timeline
@@ -2034,4 +2078,53 @@ pub(crate) fn write_debug_json_dump<T: Serialize>(category: &str, label: &str, v
         }
         Err(error) => warn!("failed to serialize debug dump {}: {error}", path.display()),
     }
+}
+
+#[test]
+fn death_notifications_distinguish_player_recovery_from_death() {
+    let mut entities = HashMap::new();
+    for (id, entity_type) in [(1, EntityType::Player), (2, EntityType::Boss)] {
+        entities.insert(
+            id,
+            Entity {
+                id,
+                entity_type,
+                ..Default::default()
+            },
+        );
+        let body = PKTDeathNotify {
+            target_id: id,
+            effect_id: 430_003_703,
+            ..Default::default()
+        }
+        .to_bytes()
+        .unwrap();
+        assert!(matches!(
+            death_event(PKTDeathNotify::OPCODE, &body, &mut entities),
+            Some(DeathEvent::Died(entity)) if entity.id == id
+        ));
+    }
+
+    let pc_body = |target_id, life_state| {
+        PKTPCDeathNotify {
+            target_id,
+            life_state,
+            has_death_type: u8::from(life_state == 0),
+            death_type: (life_state == 0).then_some(65),
+            ..Default::default()
+        }
+        .to_bytes()
+        .unwrap()
+    };
+    let opcode = PKTPCDeathNotify::OPCODE;
+    assert!(matches!(
+        death_event(opcode, &pc_body(1, 1), &mut entities),
+        Some(DeathEvent::Died(entity)) if entity.id == 1
+    ));
+    assert!(matches!(
+        death_event(opcode, &pc_body(1, 0), &mut entities),
+        Some(DeathEvent::Recovered(entity)) if entity.id == 1
+    ));
+    assert!(death_event(opcode, &pc_body(2, 1), &mut entities).is_none());
+    assert!(death_event(opcode, &pc_body(1, 255), &mut entities).is_none());
 }

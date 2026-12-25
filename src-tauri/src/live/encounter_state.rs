@@ -618,7 +618,7 @@ impl EncounterState {
                     gear_score: entity.gear_score,
                     max_hp: entity.max_hp,
                     current_hp: entity.max_hp,
-                    is_dead: entity.is_dead,
+                    is_dead: entity.entity_type == EntityType::Boss && entity.is_dead,
                     ..Default::default()
                 },
             );
@@ -985,14 +985,7 @@ impl EncounterState {
                     .values_mut()
                     .filter(|e| e.entity_type == EntityType::Player)
                 {
-                    if let Some(death) = entity
-                        .damage_stats
-                        .death_info
-                        .as_mut()
-                        .and_then(|info| info.last_mut())
-                    {
-                        death.dead_for = Some(now - death.death_time);
-                    }
+                    Self::mark_entity_alive(entity, now);
                 }
             } else {
                 self.boss_timeline.transition(
@@ -1072,16 +1065,13 @@ impl EncounterState {
                 player.class_id = entity.class_id;
                 player.class = get_class_from_id(&entity.class_id);
                 player.gear_score = entity.gear_level;
-                player.current_hp = hp;
                 if max_hp > 0 {
                     player.max_hp = max_hp;
                 }
                 if entity.character_id > 0 {
                     player.character_id = entity.character_id;
                 }
-                if hp > 0 {
-                    Self::mark_entity_alive(player, Utc::now().timestamp_millis());
-                }
+                Self::observe_player_hp(player, hp, timestamp);
             })
             .or_insert_with(|| {
                 let mut player = encounter_entity_from_entity(&entity);
@@ -1093,8 +1083,42 @@ impl EncounterState {
         self.refresh_encounter_player_damage_totals();
     }
 
+    // Check the packet source before startup buffering loses the distinction between a
+    // player's own cast and one credited to them through a summon.
+    pub fn on_player_skill(&mut self, player: &Entity, source_id: u64, skill_id: u32, now: i64) {
+        if self.encounter.fight_start != 0
+            && skill_id != 0
+            && player.id == source_id
+            && player.entity_type == EntityType::Player
+        {
+            self.on_revive(player, now, None);
+        }
+    }
+
+    pub fn on_revive(&mut self, player: &Entity, timestamp: i64, hp: Option<i64>) {
+        if let Some(entity) = self.encounter.entities.get_mut(&player.name)
+            && entity.id == player.id
+            && entity.entity_type == EntityType::Player
+            && (entity.is_dead || entity.current_hp <= 1)
+        {
+            if let Some(hp) = hp {
+                Self::observe_player_hp(entity, hp, timestamp);
+            } else {
+                Self::mark_entity_alive(entity, timestamp);
+            }
+        }
+    }
+
+    fn observe_player_hp(entity: &mut EncounterEntity, hp: i64, timestamp: i64) {
+        entity.current_hp = hp;
+        // COMA leaves the player at 1 HP.
+        if hp > 1 {
+            Self::mark_entity_alive(entity, timestamp);
+        }
+    }
+
     fn mark_entity_alive(entity: &mut EncounterEntity, timestamp: i64) {
-        if !entity.is_dead {
+        if !entity.is_dead || timestamp < entity.damage_stats.death_time {
             return;
         }
 
@@ -1739,7 +1763,7 @@ impl EncounterState {
         }
     }
 
-    pub fn on_death(&mut self, dead_entity: &Entity) {
+    pub fn on_death(&mut self, dead_entity: &Entity, now: i64) -> bool {
         // get current boss hp
         let boss_hp = self
             .encounter
@@ -1759,7 +1783,7 @@ impl EncounterState {
             || entity.id != dead_entity.id
             || (entity.entity_type == EntityType::Boss && entity.npc_id != dead_entity.npc_id)
         {
-            return;
+            return false;
         }
 
         if entity.entity_type == EntityType::Boss
@@ -1770,7 +1794,14 @@ impl EncounterState {
             self.boss_dead_update = true;
         }
 
-        let now = Utc::now().timestamp_millis();
+        Self::mark_entity_dead(entity, now, boss_hp)
+    }
+
+    fn mark_entity_dead(entity: &mut EncounterEntity, now: i64, boss_hp: i64) -> bool {
+        if entity.entity_type == EntityType::Player && entity.is_dead {
+            return false;
+        }
+
         entity.current_hp = 0;
         entity.is_dead = true;
         entity.damage_stats.deaths += 1;
@@ -1787,6 +1818,7 @@ impl EncounterState {
         entity.damage_stats.boss_hp_at_death = Some(boss_hp);
 
         entity.damage_stats.end_incapacitations(now);
+        true
     }
 
     pub fn on_skill_cooldown(&mut self, cooldown_struct: SkillCooldownStruct) {
@@ -1882,7 +1914,9 @@ impl EncounterState {
             entity.class = get_class_from_id(&source_entity.class_id);
         }
 
-        Self::mark_entity_alive(entity, timestamp);
+        if entity.entity_type == EntityType::Boss {
+            Self::mark_entity_alive(entity, timestamp);
+        }
         entity.skill_stats.casts += 1;
 
         // if skills have different ids but the same name, we group them together
@@ -5916,6 +5950,44 @@ fn adjusted_extreme_difficulty(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn player_deaths_require_a_revive_before_counting_again() {
+        use super::*;
+
+        let mut player = EncounterEntity {
+            entity_type: EntityType::Player,
+            current_hp: 100,
+            ..Default::default()
+        };
+        assert!(EncounterState::mark_entity_dead(&mut player, 10_000, 900));
+        // A stale signal from before death must not reopen the count.
+        EncounterState::mark_entity_alive(&mut player, 9_500);
+        assert!(!EncounterState::mark_entity_dead(&mut player, 10_010, 800));
+        assert!(player.is_dead);
+        assert_eq!(player.current_hp, 0);
+        assert_eq!(player.damage_stats.deaths, 1);
+        assert_eq!(player.damage_stats.death_time, 10_000);
+        assert_eq!(player.damage_stats.boss_hp_at_death, Some(900));
+
+        EncounterState::observe_player_hp(&mut player, 1, 10_020);
+        assert!(player.is_dead);
+        EncounterState::mark_entity_alive(&mut player, 15_353);
+        EncounterState::observe_player_hp(&mut player, 100, 15_354);
+        assert_eq!(player.current_hp, 100);
+        assert!(!player.is_dead);
+        assert!(EncounterState::mark_entity_dead(&mut player, 25_000, 300));
+        assert!(player.is_dead);
+        EncounterState::observe_player_hp(&mut player, 50, 29_446);
+        assert!(!player.is_dead);
+        EncounterState::mark_entity_alive(&mut player, 33_265);
+        assert_eq!(player.damage_stats.deaths, 2);
+        let deaths = player.damage_stats.death_info.unwrap();
+        assert_eq!(deaths.len(), 2);
+        assert_eq!(deaths[0].dead_for, Some(5_353));
+        assert_eq!(deaths[1].death_time, 25_000);
+        assert_eq!(deaths[1].dead_for, Some(4_446));
+    }
+
     #[test]
     fn critical_tier_totals_use_actual_damage_for_luck_and_highest_tier_for_all_crits() {
         use super::*;
