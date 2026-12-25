@@ -44,6 +44,19 @@ for a in assets:
 "
 }
 
+# Not every release ships nineveh, so use the newest one that does.
+get_nineveh_url() {
+    curl -sf --max-time 10 "https://api.github.com/repos/$REPO/releases" | python3 -c "
+import sys, json
+for r in json.load(sys.stdin):
+    for a in r['assets']:
+        if a['name'] == 'nineveh' and not r['prerelease']:
+            print(a['browser_download_url'])
+            sys.exit()
+sys.exit(1)
+" 2>/dev/null
+}
+
 main() {
     check_deps
 
@@ -67,9 +80,8 @@ main() {
         error "No AppImage found in release."
         exit 1
     }
-    nineveh_url=$(echo "$release_json" | parse_asset_url \
-        "a['name'] == 'nineveh'") || {
-        error "No nineveh binary found in release."
+    nineveh_url=$(get_nineveh_url) || {
+        error "No nineveh binary found in recent releases."
         exit 1
     }
 

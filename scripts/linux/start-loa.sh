@@ -100,15 +100,18 @@ for a in assets:
         return 1
     }
 
-    nineveh_url=$(echo "$release_json" | python3 -c "
+    # Not every release ships nineveh, so use the newest one that does.
+    nineveh_url=$(curl -sf --max-time 10 \
+        "https://api.github.com/repos/$REPO/releases" 2>/dev/null | python3 -c "
 import sys, json
-assets = json.load(sys.stdin)['assets']
-for a in assets:
-    if a['name'] == 'nineveh':
-        print(a['browser_download_url'])
-        break
+for r in json.load(sys.stdin):
+    for a in r['assets']:
+        if a['name'] == 'nineveh' and not r['prerelease']:
+            print(a['browser_download_url'])
+            sys.exit()
+sys.exit(1)
 " 2>/dev/null) || {
-        log "ERROR: Could not find nineveh in release assets."
+        log "ERROR: Could not find nineveh in recent releases."
         return 1
     }
 
