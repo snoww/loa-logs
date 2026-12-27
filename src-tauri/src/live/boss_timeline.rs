@@ -4,9 +4,11 @@
 //! Saving moves the timeline to the database writer without copying it into live updates.
 
 use super::entity_tracker::{Entity, EntityTracker};
-use crate::models::{BossTimeline, BossTrack, DamageData, EntityType, LiveBoss};
+use crate::models::{BossEvent, BossTimeline, BossTrack, DamageData, EntityType, LiveBoss};
 use hashbrown::HashMap;
+use std::collections::VecDeque;
 
+mod events;
 mod shields;
 use shields::ShieldTracker;
 
@@ -18,6 +20,10 @@ pub(super) struct BossTimelineRecorder {
     active: HashMap<u64, ActiveBoss>,
     shields: ShieldTracker,
     terminal: Option<Vec<LiveBoss>>,
+    sequence: usize,
+    events: Vec<(usize, BossEvent)>,
+    pending: Vec<(u64, usize, events::Observation)>,
+    retired: VecDeque<u64>,
 }
 
 #[derive(Debug, Default)]
@@ -31,6 +37,8 @@ struct ActiveBoss {
     rise: Option<(u32, i64, i64)>,
     teammates: [u64; 3],
     keep_last: bool,
+    state: Option<(i32, String)>,
+    stagger: Option<bool>,
 }
 
 // Activity for each sample: bit 0 local hit, bits 1-2 distinct teammates (excluding
@@ -146,8 +154,15 @@ impl BossTimelineRecorder {
 
     pub(super) fn take_snapshot(&mut self) -> Option<BossTimeline> {
         // The database save moves the recording before the final meter update.
-        let recorder = std::mem::take(self);
+        let mut recorder = std::mem::take(self);
         self.terminal = recorder.live_progress();
+        // pending events get added out of order and can have the same timestamp
+        recorder.events.sort_unstable_by_key(|(order, _)| *order);
+        recorder.timeline.events = recorder
+            .events
+            .into_iter()
+            .map(|(_, event)| event)
+            .collect();
         (!recorder.timeline.bosses.is_empty()).then_some(recorder.timeline)
     }
 
@@ -198,6 +213,8 @@ impl BossTimelineRecorder {
     pub(super) fn transition(&mut self, code: i32, now: i64, start: i64) {
         if start != 0 {
             self.timeline.transitions.push((elapsed(now, start), code));
+        } else if matches!(code, 0 | 2 | 4) {
+            self.clear_pre_pull_events();
         }
     }
 
@@ -223,6 +240,7 @@ impl BossTimelineRecorder {
                 ..Default::default()
             },
         );
+        self.resolve_events(entity.id);
         index
     }
 
@@ -237,6 +255,7 @@ impl BossTimelineRecorder {
 
     pub(super) fn spawn(&mut self, entity: &Entity, hp: i64, max_hp: i64, now: i64, start: i64) {
         if entity.entity_type != EntityType::Boss {
+            self.pending.retain(|(id, ..)| *id != entity.id);
             return;
         }
         if let Some(active) = self.active.get(&entity.id) {
@@ -356,7 +375,13 @@ impl BossTimelineRecorder {
     }
 
     pub(super) fn remove(&mut self, id: u64, now: i64, start: i64) {
-        let Some(active) = self.active.remove(&id) else {
+        let active = self.active.remove(&id);
+        let pending = self.pending.len();
+        self.pending.retain(|(actor, ..)| *actor != id);
+        if self.pending.len() != pending || active.is_some() {
+            self.retire(id);
+        }
+        let Some(active) = active else {
             return;
         };
         self.shields.remove(id);
@@ -369,18 +394,34 @@ impl BossTimelineRecorder {
         // Before combat keep only currently published bosses, with no history of
         // objects that disappeared while waiting for the pull.
         self.timeline.bosses.remove(active.index);
+        let removed = active.index as u32;
+        let reindex = |index: u32| match index.cmp(&removed) {
+            std::cmp::Ordering::Equal => None,
+            std::cmp::Ordering::Greater => Some(index - 1),
+            std::cmp::Ordering::Less => Some(index),
+        };
+        self.events.retain_mut(|(_, event)| match event {
+            BossEvent::State { boss_index, .. } | BossEvent::Stagger { boss_index, .. } => {
+                let Some(index) = reindex(*boss_index) else {
+                    return false;
+                };
+                *boss_index = index;
+                true
+            }
+            // keep the trigger even if we removed the boss
+            BossEvent::Trigger {
+                source_boss_index, ..
+            } => {
+                *source_boss_index = source_boss_index.and_then(reindex);
+                true
+            }
+        });
         for other in self.active.values_mut() {
             if other.index > active.index {
                 other.index -= 1;
             }
             let owner = &mut self.timeline.bosses[other.index].owner_index;
-            if let Some(index) = *owner {
-                if index == active.index as u32 {
-                    *owner = None;
-                } else if index > active.index as u32 {
-                    *owner = Some(index - 1);
-                }
-            }
+            *owner = owner.and_then(reindex);
         }
     }
 }

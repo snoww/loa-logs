@@ -11,6 +11,9 @@ pub struct BossTimeline {
     pub invalid: bool,
     /// (time, phase transition code)
     pub transitions: Vec<(u32, i32)>,
+    // events before the first hit are all at 0ms, keep them in packet order
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<BossEvent>,
 }
 
 impl Default for BossTimeline {
@@ -21,8 +24,41 @@ impl Default for BossTimeline {
             interrupted: false,
             invalid: false,
             transitions: Vec::new(),
+            events: Vec::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum BossEvent {
+    State {
+        time: u32,
+        boss_index: u32,
+        state_index: i32,
+        name: String,
+    },
+    // some bosses never send a stagger update
+    Stagger {
+        time: u32,
+        boss_index: u32,
+        on: bool,
+    },
+    Trigger {
+        time: u32,
+        zone: u32,
+        signal: u32,
+        unit: u32,
+        // 0 if the source id was 0, None if we couldn't match it to an npc
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_npc_id: Option<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        source_boss_index: Option<u32>,
+    },
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

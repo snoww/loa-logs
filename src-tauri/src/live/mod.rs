@@ -210,6 +210,8 @@ pub fn start(args: StartArgs) -> Result<()> {
                 if state.soft_reset(true) {
                     state.boss_timeline.interrupt();
                     entity_tracker.retire_fight_inspect_requests();
+                } else {
+                    state.boss_timeline.clear_pre_pull_events();
                 }
                 continue;
             }
@@ -229,6 +231,8 @@ pub fn start(args: StartArgs) -> Result<()> {
                 if state.soft_reset(true) {
                     state.boss_timeline.interrupt();
                     entity_tracker.retire_fight_inspect_requests();
+                } else {
+                    state.boss_timeline.clear_pre_pull_events();
                 }
                 state.resetting = false;
                 state.saved = false;
@@ -765,24 +769,36 @@ pub fn start(args: StartArgs) -> Result<()> {
                     }
                 }
             }
-            // PKTParalyzationStateNotify::OPCODE => {
-            //     if let Some(pkt) = parse_pkt(
-            //         &data,
-            //         PKTParalyzationStateNotify::new,
-            //         "PKTParalyzationStateNotify",
-            //     ) {
-            //         state.on_stagger_change(&pkt);
-            //         if emit_details.load(Ordering::Relaxed) {
-            //             window.emit(
-            //                 "stagger-update",
-            //                 Stagger {
-            //                     current: pkt.paralyzation_point,
-            //                     max: pkt.paralyzation_max_point,
-            //                 },
-            //             )?;
-            //         }
-            //     }
-            // }
+            PKTBossBattleStateNotify::OPCODE => {
+                if let Ok(pkt) = parse_complete_packet::<PKTBossBattleStateNotify>(&packet.body)
+                    && state
+                        .boss_timeline
+                        .possible_boss(entity_tracker.entities.get(&pkt.object_id), fight_start)
+                {
+                    state.boss_timeline.npc_state(
+                        pkt.object_id,
+                        pkt.state_id,
+                        pkt.state_text,
+                        packet_timestamp,
+                        fight_start,
+                    );
+                }
+            }
+            PKTParalyzationStateNotify::OPCODE => {
+                if let Ok(pkt) = parse_complete_packet::<PKTParalyzationStateNotify>(&packet.body)
+                    && pkt.active_flag <= 1
+                    && state
+                        .boss_timeline
+                        .possible_boss(entity_tracker.entities.get(&pkt.object_id), fight_start)
+                {
+                    state.boss_timeline.stagger(
+                        pkt.object_id,
+                        pkt.active_flag == 1,
+                        packet_timestamp,
+                        fight_start,
+                    );
+                }
+            }
             PKTRaidBegin::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTRaidBegin>().unwrap() {
                     debug_print!("raid begin: {}", pkt.raid_id);
@@ -1493,7 +1509,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                 }
             }
             PKTTriggerStartNotify::OPCODE => {
-                if let Some(pkt) = packet.try_parse::<PKTTriggerStartNotify>().unwrap() {
+                if let Ok(Some(pkt)) = packet.try_parse::<PKTTriggerStartNotify>() {
+                    // record this before we save the encounter on clear or wipe
+                    state.boss_timeline.trigger(
+                        &pkt,
+                        entity_tracker.entities.get(&pkt.source_entity_id),
+                        packet_timestamp,
+                        fight_start,
+                    );
                     match pkt.signal {
                         57 | 59 | 61 | 63 | 74 | 76 => {
                             if !party_freeze {
