@@ -1,8 +1,13 @@
+use crate::data::SKILL_DATA;
+use crate::live::entity_tracker::Entity;
 use crate::models::{CastEvent, SkillCast, SkillHit};
 use hashbrown::{HashMap, hash_map::Entry};
+use meter_defs::defs::SkillCooldownStruct;
 use moka::sync::Cache;
 use std::collections::BTreeMap;
 use std::time::Duration;
+
+const TIME_WIELDER: u32 = 220_500_000;
 
 #[derive(Debug)]
 pub struct SkillTracker {
@@ -27,6 +32,127 @@ impl SkillTracker {
                 .time_to_idle(Duration::from_secs(20))
                 .build(),
             skill_cooldowns: HashMap::new(),
+        }
+    }
+
+    pub(super) fn on_skill_cooldown(&mut self, cooldown: SkillCooldownStruct, timestamp: i64) {
+        let stacks = cooldown.skill_cooldown_stack_data;
+        let has_stacks = stacks.has_stacks > 0;
+        let remaining = if has_stacks {
+            stacks.current_stack_cooldown.unwrap_or_default()
+        } else {
+            cooldown.current_cooldown
+        };
+        let remaining_ms = (remaining * 1000.0) as i64;
+        if timestamp.checked_add(remaining_ms).is_none() {
+            return;
+        }
+        let events = self.skill_cooldowns.entry(cooldown.skill_id).or_default();
+        Self::record_cooldown(events, timestamp, remaining_ms, has_stacks);
+    }
+
+    pub(super) fn on_skill_cooldown_list(
+        &mut self,
+        local: &Entity,
+        rows: Vec<SkillCooldownStruct>,
+        timestamp: i64,
+    ) {
+        let split = Self::is_split_timeline(local);
+        for row in rows {
+            if row.skill_id == 0
+                || row.skill_cooldown_stack_data.has_stacks > 0
+                || !row.current_cooldown.is_finite()
+                || row.current_cooldown < 0.0
+            {
+                continue;
+            }
+            let Some(events) = self.skill_cooldowns.get_mut(&row.skill_id) else {
+                continue;
+            };
+            let Some(last) = events.last_mut() else {
+                continue;
+            };
+            let remaining_ms = (row.current_cooldown * 1000.0) as i64;
+            if last.has_stacks
+                || timestamp < last.timestamp
+                || timestamp.checked_add(remaining_ms).is_none()
+            {
+                continue;
+            }
+
+            if split
+                && SKILL_DATA
+                    .get(&row.skill_id)
+                    .and_then(|skill| skill.groups.as_ref())
+                    .is_some_and(|groups| groups.contains(&TIME_WIELDER))
+            {
+                Self::restore_timeline_cooldown(events, timestamp, remaining_ms);
+            } else {
+                Self::shorten_active_cooldown(last, timestamp, remaining_ms);
+            }
+        }
+    }
+
+    fn shorten_active_cooldown(last: &mut CastEvent, timestamp: i64, remaining_ms: i64) {
+        let elapsed = timestamp.saturating_sub(last.timestamp);
+        if elapsed < last.cooldown_duration_ms && remaining_ms < last.cooldown_duration_ms - elapsed
+        {
+            last.cooldown_duration_ms = elapsed + remaining_ms;
+        }
+    }
+
+    fn restore_timeline_cooldown(events: &mut Vec<CastEvent>, timestamp: i64, remaining_ms: i64) {
+        // A zero ends a running timer, but must not start a new one.
+        if remaining_ms == 0
+            && events.last().is_none_or(|last| {
+                timestamp.saturating_sub(last.timestamp) >= last.cooldown_duration_ms
+            })
+        {
+            return;
+        }
+        Self::record_cooldown(events, timestamp, remaining_ms, false);
+    }
+
+    fn record_cooldown(
+        events: &mut Vec<CastEvent>,
+        timestamp: i64,
+        remaining_ms: i64,
+        has_stacks: bool,
+    ) {
+        if let Some(last) = events.last_mut() {
+            let elapsed = timestamp.saturating_sub(last.timestamp);
+            if elapsed < last.cooldown_duration_ms {
+                last.cooldown_duration_ms = elapsed.saturating_add(remaining_ms);
+                last.has_stacks |= has_stacks;
+                return;
+            }
+        }
+        events.push(CastEvent {
+            timestamp,
+            cooldown_duration_ms: remaining_ms,
+            has_stacks,
+        });
+    }
+
+    fn is_split_timeline(local: &Entity) -> bool {
+        // The restore arrives before the stance changes back from Split Timeline.
+        if local.class_id != 612 || local.stance != 2 {
+            return false;
+        }
+        let enlightenment = local
+            .inspect_snapshot
+            .as_ref()
+            .filter(|_| !local.inspect_stale)
+            .and_then(|snapshot| snapshot.ark_passive_data.as_ref())
+            .and_then(|tree| tree.enlightenment.as_ref());
+        match enlightenment {
+            Some(nodes) => nodes
+                .iter()
+                .any(|node| node.id == TIME_WIELDER && node.lv > 0),
+            None => local
+                .skill_runtime_data
+                .get(&2_050_930) // Timeline Divergence
+                .is_some_and(|skill| skill.last_start_at_ms.is_some()),
         }
     }
 
@@ -204,6 +330,104 @@ impl SkillTracker {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timeline_restore_requires_split_stance_and_time_wielder() {
+        use crate::live::entity_tracker::InspectSnapshot;
+        use crate::models::{ArkPassiveData, ArkPassiveNode};
+
+        let mut local = Entity {
+            class_id: 612,
+            stance: 2,
+            ..Default::default()
+        };
+        local.skill_runtime_data.entry(2_050_930).or_default();
+        assert!(!SkillTracker::is_split_timeline(&local));
+        local
+            .skill_runtime_data
+            .entry(2_050_930)
+            .or_default()
+            .last_start_at_ms = Some(20);
+        assert!(SkillTracker::is_split_timeline(&local));
+
+        let inspect = |id| InspectSnapshot {
+            ark_passive_data: Some(ArkPassiveData {
+                enlightenment: Some(vec![ArkPassiveNode { id, lv: 1 }]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        local.inspect_snapshot = Some(inspect(220_500_100));
+        assert!(!SkillTracker::is_split_timeline(&local));
+        local.inspect_stale = true;
+        assert!(SkillTracker::is_split_timeline(&local));
+        local.inspect_stale = false;
+        local.inspect_snapshot = Some(inspect(TIME_WIELDER));
+        local.skill_runtime_data.clear();
+        assert!(SkillTracker::is_split_timeline(&local));
+        local.stance = 1;
+        assert!(!SkillTracker::is_split_timeline(&local));
+        local.stance = 2;
+        local.class_id = 205;
+        assert!(!SkillTracker::is_split_timeline(&local));
+    }
+
+    #[test]
+    fn timeline_restore_resumes_known_cooldowns_and_can_extend_them() {
+        let normal = Entity::default();
+        let mut split = Entity {
+            class_id: 612,
+            stance: 2,
+            ..Default::default()
+        };
+        split
+            .skill_runtime_data
+            .entry(2_050_930)
+            .or_default()
+            .last_start_at_ms = Some(20);
+        crate::live::test_data::initialize();
+        let mut tracker = SkillTracker::new();
+        let update = |skill_id, current_cooldown| SkillCooldownStruct {
+            skill_id,
+            current_cooldown,
+            ..Default::default()
+        };
+        let skill = 2_050_230; // Temporal Crush
+        tracker.on_skill_cooldown_list(&split, vec![update(skill, 19.0)], 1000);
+        assert!(tracker.skill_cooldowns.is_empty());
+        tracker.on_skill_cooldown(update(skill, 20.0), 1000);
+        tracker.on_skill_cooldown(update(skill, 0.0), 2000);
+        tracker.on_skill_cooldown_list(&normal, vec![update(skill, 19.0)], 5000);
+        tracker.on_skill_cooldown_list(&split, vec![update(skill, 0.0)], 5000);
+        assert_eq!(tracker.skill_cooldowns[&skill].len(), 1);
+        tracker.on_skill_cooldown_list(&split, vec![update(skill, 19.0)], 5000);
+        tracker.on_skill_cooldown_list(&normal, vec![update(skill, 14.0)], 8000);
+        tracker.on_skill_cooldown_list(&normal, vec![update(skill, 18.0)], 9000);
+        let events = &tracker.skill_cooldowns[&skill];
+        assert_eq!(events.len(), 2);
+        assert_eq!(events[0].cooldown_duration_ms, 1000);
+        assert_eq!(events[1].timestamp, 5000);
+        assert_eq!(events[1].cooldown_duration_ms, 17000);
+
+        let awakening = 2_050_540;
+        let movement = 2_050_020;
+        for id in [awakening, movement] {
+            tracker.on_skill_cooldown(update(id, 20.0), 1000);
+        }
+        tracker.on_skill_cooldown_list(
+            &split,
+            vec![update(awakening, 19.0), update(movement, 19.0)],
+            5000,
+        );
+        assert_eq!(
+            tracker.skill_cooldowns[&awakening][0].cooldown_duration_ms,
+            23000
+        );
+        assert_eq!(
+            tracker.skill_cooldowns[&movement][0].cooldown_duration_ms,
+            20000
+        );
+    }
 
     #[test]
     fn rebind_entity_id_moves_casts_and_hits() {

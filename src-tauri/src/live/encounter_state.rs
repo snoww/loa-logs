@@ -32,7 +32,7 @@ use crate::utils::{
 use chrono::{DateTime, Utc};
 use hashbrown::{HashMap, HashSet};
 use log::{info, warn};
-use meter_defs::defs::{CombatAnalyzerEntry, SkillCooldownStruct};
+use meter_defs::defs::CombatAnalyzerEntry;
 use serde::Serialize;
 use serde_json::json;
 use std::cmp::max;
@@ -1819,55 +1819,6 @@ impl EncounterState {
 
         entity.damage_stats.end_incapacitations(now);
         true
-    }
-
-    pub fn on_skill_cooldown(&mut self, cooldown_struct: SkillCooldownStruct) {
-        let now = Utc::now().timestamp_millis();
-
-        let cooldown_duration = if cooldown_struct.skill_cooldown_stack_data.has_stacks > 0 {
-            (cooldown_struct
-                .skill_cooldown_stack_data
-                .current_stack_cooldown
-                .unwrap_or_default()
-                * 1000.0) as i64
-        } else {
-            (cooldown_struct.current_cooldown * 1000.0) as i64
-        };
-
-        let cooldowns = self
-            .skill_tracker
-            .skill_cooldowns
-            .entry(cooldown_struct.skill_id)
-            .or_default();
-
-        // check if this is a cooldown reduction event (e.g. quick recharge, instant cooldown reduction)
-        if let Some(last_event) = cooldowns.last_mut() {
-            let last_cooldown_end = last_event.timestamp + last_event.cooldown_duration_ms;
-
-            // if skill is still on cooldown, this is a cooldown reduction
-            if now < last_cooldown_end {
-                // update the cooldown to end at: current_time + new_duration
-                // this means the total cooldown duration from cast time is:
-                // (timestamp - last_event.timestamp) + cooldown_duration
-                last_event.cooldown_duration_ms = (now - last_event.timestamp) + cooldown_duration;
-                return;
-            }
-        }
-        cooldowns.push(CastEvent {
-            timestamp: now,
-            cooldown_duration_ms: cooldown_duration,
-        });
-
-        // info!("skill cooldowns: {cooldowns:#?}");
-        // info!(
-        //     "total available time for {}: {}ms",
-        //     cooldown_struct.skill_id,
-        //     self.skill_tracker.calculate_total_available_time(
-        //         cooldown_struct.skill_id,
-        //         self.encounter.fight_start,
-        //         now
-        //     )
-        // );
     }
 
     pub fn on_skill_start(

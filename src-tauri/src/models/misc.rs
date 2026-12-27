@@ -339,6 +339,7 @@ pub struct EncounterDbInfo {
 pub struct CastEvent {
     pub timestamp: i64,
     pub cooldown_duration_ms: i64,
+    pub has_stacks: bool,
 }
 
 #[derive(Debug, Default, Clone, Deserialize)]

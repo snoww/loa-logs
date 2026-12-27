@@ -5282,6 +5282,7 @@ mod tests {
                     vec![CastEvent {
                         cooldown_duration_ms: self.rng.random_range(1000..5000),
                         timestamp: self.rng.random_range(1000..5000),
+                        has_stacks: false,
                     }],
                 );
             }

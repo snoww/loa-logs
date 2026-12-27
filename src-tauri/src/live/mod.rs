@@ -966,7 +966,21 @@ pub fn start(args: StartArgs) -> Result<()> {
             }
             PKTSkillCooldownNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTSkillCooldownNotify>().unwrap() {
-                    state.on_skill_cooldown(pkt.skill_cooldown_struct);
+                    state
+                        .skill_tracker
+                        .on_skill_cooldown(pkt.skill_cooldown_struct, packet_timestamp);
+                }
+            }
+            PKTSkillCooldownListNotify::OPCODE => {
+                if let Ok(pkt) = parse_complete_packet::<PKTSkillCooldownListNotify>(&packet.body)
+                    && let Some(local) =
+                        entity_tracker.entities.get(&entity_tracker.local_entity_id)
+                {
+                    state.skill_tracker.on_skill_cooldown_list(
+                        local,
+                        pkt.skill_cooldowns,
+                        packet_timestamp,
+                    );
                 }
             }
             PKTSkillStartNotify::OPCODE => {
