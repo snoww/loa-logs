@@ -40,6 +40,7 @@ export interface DpsPersonalBestComparison {
   deltaDps: number;
   deltaPercent: number;
   match: PersonalBestMatch | null;
+  held?: boolean;
   logId: number;
   fightStart: number;
 }
@@ -254,6 +255,7 @@ export function evaluatePersonalBest(input: {
   intermissionEnd?: number;
   rdpsValid?: boolean;
   match: PersonalBestMatch | null;
+  pausedComparison?: PersonalBestComparison | null;
   cleared: boolean;
   localSupportBuffs?: SupportBuffSummary | null;
 }): PersonalBestComparison | null {
@@ -268,6 +270,7 @@ export function evaluatePersonalBest(input: {
     intermissionEnd,
     rdpsValid,
     match,
+    pausedComparison,
     cleared,
     localSupportBuffs
   } = input;
@@ -301,6 +304,11 @@ export function evaluatePersonalBest(input: {
   const useNdps = !!pb.ndpsAverage?.length;
   if (useNdps && rdpsValid === false) {
     return null;
+  }
+
+  // Keep the damage, duration and PB position from the same observation.
+  if (!cleared && pausedComparison?.kind === "dps" && pausedComparison.match) {
+    return match || pausedComparison.held ? pausedComparison : { ...pausedComparison, held: true };
   }
 
   const damage = useNdps ? baseDamage : damageDealt;

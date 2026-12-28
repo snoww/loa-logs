@@ -47,12 +47,7 @@
   <img src={getClassIcon(state.entity.classId)} class="size-5 shrink-0" alt={state.entity.class} />
   <p class="truncate">{state.name}</p>
   {#if settings.app.meter.personalBest && entity.name === enc.localPlayer && (enc.personalBest || settings.app.general.miniEdit)}
-    <PersonalBestIndicator
-      {enc}
-      entityState={state}
-      compact
-      previewDelta={settings.app.general.miniEdit ? previewNdpsDelta : undefined}
-    />
+    <PersonalBestIndicator {enc} compact previewDelta={settings.app.general.miniEdit ? previewNdpsDelta : undefined} />
   {/if}
 </div>
 <!-- stats -->

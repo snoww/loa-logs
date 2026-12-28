@@ -103,7 +103,7 @@
       {/if}
     </div>
     {#if enc.live && settings.app.meter.personalBest && entity.entityType === EntityType.PLAYER && entity.name === enc.localPlayer && enc.personalBest}
-      <PersonalBestIndicator {enc} {entityState} />
+      <PersonalBestIndicator {enc} />
     {/if}
   </div>
 </td>

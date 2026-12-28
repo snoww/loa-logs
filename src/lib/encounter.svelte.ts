@@ -5,7 +5,7 @@ import { sumUdpsContributed } from "./skill.svelte";
 import { settings } from "./stores.svelte";
 import { getBaseDamage, getRDamage, timestampToMinutesAndSeconds } from "./utils";
 import { hyperAwakeningIds, supportSkills } from "./utils/buffs";
-import type { PersonalBestMatch } from "./utils/personalBestMatcher";
+import type { PersonalBestComparison } from "./utils/personalBest";
 
 export interface IdentityBrandInfo {
   bDmg: number;
@@ -21,7 +21,7 @@ export class EncounterState {
 
   encounter: Encounter | undefined = $state();
   personalBest: PersonalBest | null = $state.raw(null);
-  personalBestMatch: PersonalBestMatch | null = $state.raw(null);
+  personalBestComparison: PersonalBestComparison | null = $state.raw(null);
   curSettings = $derived(this.live ? settings.app.meter : settings.app.logs);
   compactMeter = $derived(this.live && settings.app.meter.layout === "compact");
   playerSort: PlayerSort = $state("dps");
@@ -496,7 +496,7 @@ export class EncounterState {
   reset() {
     this.encounter = undefined;
     this.personalBest = null;
-    this.personalBestMatch = null;
+    this.personalBestComparison = null;
     this.duration = 0;
     this.partyInfo = undefined;
     this.playerSort = "dps";

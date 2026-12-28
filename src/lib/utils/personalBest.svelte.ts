@@ -11,11 +11,13 @@ import { resolveLocalPlayerRole } from "#lib/constants/support.ts";
 import type { EncounterState } from "#lib/encounter.svelte.ts";
 import { settings } from "#lib/stores.svelte.ts";
 import { EntityType, type PersonalBest } from "#lib/types.ts";
-import { isNameValid } from "#lib/utils.ts";
+import { getBaseDamage, isNameValid } from "#lib/utils.ts";
 import {
   buildPersonalBestCacheKey,
+  evaluatePersonalBest,
   type GateMatch,
   normalizeBossName,
+  type PersonalBestComparison,
   PersonalBestLookupController,
   resolveGateMatch
 } from "#lib/utils/personalBest.ts";
@@ -116,24 +118,49 @@ export function trackPersonalBest(enc: EncounterState, active: () => boolean) {
   let reference: PersonalBest | null = null;
   let matcher: PersonalBestMatcher | undefined;
   let matchedStart = 0;
+  let matchedPlayer = "";
+  let previous: PersonalBestComparison | null = null;
   $effect(() => {
     const pb = enc.personalBest;
     const encounter = enc.encounter;
-    if (!pb || pb.isSupport || !encounter?.fightStart) {
+    const entity = encounter?.entities[encounter.localPlayer];
+    if (!pb || !encounter?.fightStart || !entity) {
       reference = null;
       matcher = undefined;
-      enc.personalBestMatch = null;
+      previous = null;
+      enc.personalBestComparison = null;
       return;
     }
-    if (!matcher || reference !== pb) {
+    if (reference !== pb) {
       reference = pb;
-      matcher = new PersonalBestMatcher(pb);
-    } else if (matchedStart !== encounter.fightStart) {
-      matcher.reset();
+      matcher = pb.isSupport ? undefined : new PersonalBestMatcher(pb);
+      previous = null;
+    } else if (matchedStart !== encounter.fightStart || matchedPlayer !== encounter.localPlayer) {
+      matcher?.reset();
+      previous = null;
     }
     matchedStart = encounter.fightStart;
-    const bosses = encounter.encounterDamageStats.misc?.bossProgress ?? [];
-    enc.personalBestMatch = matcher.match(bosses, encounter.lastCombatPacket - matchedStart, encounter.cleared);
+    matchedPlayer = encounter.localPlayer;
+    const misc = encounter.encounterDamageStats.misc;
+    // The meter clock keeps ticking through cutscenes. Compare at the packet that supplied the totals.
+    const durationMs = encounter.lastCombatPacket - matchedStart;
+    const match = matcher?.match(misc?.bossProgress ?? [], durationMs, encounter.cleared) ?? null;
+    previous = evaluatePersonalBest({
+      pb,
+      entity,
+      damageDealt: entity.damageStats.damageDealt,
+      baseDamage: getBaseDamage(entity.damageStats),
+      durationMs,
+      fightStart: matchedStart,
+      intermissionStart: misc?.intermissionStart,
+      intermissionEnd: misc?.intermissionEnd,
+      rdpsValid: misc?.rdpsValid,
+      match,
+      pausedComparison: matcher?.paused ? previous : null,
+      cleared: encounter.cleared,
+      localSupportBuffs: encounter.localSupportBuffs
+    });
+    enc.personalBestComparison = previous;
   });
 
   onMount(() => {

@@ -148,7 +148,7 @@
             </span>
           </RosterTooltip>
           {#if self && settings.app.meter.personalBest && enc.personalBest}
-            <PersonalBestIndicator {enc} entityState={player} compact details />
+            <PersonalBestIndicator {enc} compact details />
           {/if}
         </span>
         {#if row.isSupport}

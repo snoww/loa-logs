@@ -238,7 +238,8 @@ export function selectPersonalBestBoss(bosses: readonly LiveBoss[], active: numb
       tied = false;
     }
   }
-  return tied ? undefined : best;
+  // An ambiguous target (null) is unsafe. No recent local activity (undefined) is a pause.
+  return tied ? null : best;
 }
 
 function matchPhase(binding: Binding, boss: LiveBoss, ratio: number, now: number, replacement: boolean) {
@@ -284,12 +285,14 @@ function matchPhase(binding: Binding, boss: LiveBoss, ratio: number, now: number
 }
 
 export class PersonalBestMatcher {
+  paused = false;
   private readonly tracks;
   private readonly legacy: boolean;
   private readonly end: number;
   private readonly bindings = new Map<number, Binding>();
   private readonly claimed = new Map<Track, number>();
   private active = -1;
+  private lastPhase?: Phase;
   private cursor = 0;
   private seen = 0;
   private shown = 0;
@@ -304,9 +307,11 @@ export class PersonalBestMatcher {
   }
 
   reset() {
+    this.paused = false;
     this.bindings.clear();
     this.claimed.clear();
     this.active = -1;
+    this.lastPhase = undefined;
     this.cursor = this.seen = this.shown = 0;
     this.anchor = this.advanced = this.lastCandidate = 0;
   }
@@ -348,9 +353,13 @@ export class PersonalBestMatcher {
   }
 
   match(bosses: readonly LiveBoss[], elapsedMs: number, cleared: boolean): PersonalBestMatch | null {
+    this.paused = false;
     if (cleared) return { timeSeconds: this.end, bossHpPercent: 0, hpBars: 0 };
     const boss = selectPersonalBestBoss(bosses, this.active, elapsedMs);
-    if (!boss) return null;
+    if (!boss) {
+      this.paused = boss === undefined;
+      return null;
+    }
     const binding = this.bindings.get(boss.index) ?? this.bind(boss, bosses);
     if (!binding) return null;
     const previous = this.claimed.get(binding.track);
@@ -398,15 +407,17 @@ export class PersonalBestMatcher {
       }
     }
     if (time == null || time < this.cursor) return null;
+    const samePhase = !live && this.active === boss.index && this.lastPhase === phase;
     if (this.active !== -1 && time - this.cursor >= LARGE_ADVANCE_MS) {
+      const handoff = binding.track.gaps.some(([start, end]) => this.cursor <= start && end <= time);
+      if (observed - this.seen < LARGE_ADVANCE_MS && handoff) return null;
       // The last displayed result may have reused an older HP observation.
-      if (elapsedMs - this.shown <= 2000 || observed - this.seen <= 2000) return null;
-      const prior = this.bindings.get(this.active)!.track;
-      if (
-        observed - this.seen < LARGE_ADVANCE_MS &&
-        binding.track.gaps.some(([start, end]) => this.cursor <= start && end <= time)
-      )
+      if (elapsedMs - this.shown <= 2000 || observed - this.seen <= 2000) {
+        // The last hit before a cutscene can land just past the PB's downtime.
+        this.paused = samePhase && !handoff;
         return null;
+      }
+      const prior = this.bindings.get(this.active)!.track;
       // Overlapping objectives can reach the same HP in a different order.
       // Waiting alone cannot turn an incidental hit into a phase handoff.
       if (
@@ -426,13 +437,19 @@ export class PersonalBestMatcher {
     if (this.active !== boss.index || live || idle || time - this.anchor >= (paused ? 1000 : 100)) {
       this.anchor = time;
       this.advanced = observed;
-    } else if (observed - this.advanced > MAX_HP_GAP_MS) return null;
+    } else if (observed - this.advanced > MAX_HP_GAP_MS) {
+      this.paused = true;
+      return null;
+    }
     if (replacement) this.bindings.delete(previous);
     if (previous !== boss.index) {
       this.claimed.set(binding.track, boss.index);
       this.bindings.set(boss.index, binding);
     }
+    // Other combat packets can advance the clock without a new boss observation.
+    this.paused = samePhase && observed === this.seen && time === this.cursor && elapsedMs > observed;
     this.active = boss.index;
+    this.lastPhase = live ? undefined : phase;
     this.cursor = time;
     this.seen = observed;
     this.shown = elapsedMs;

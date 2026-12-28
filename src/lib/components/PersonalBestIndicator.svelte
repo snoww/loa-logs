@@ -1,48 +1,21 @@
 <script lang="ts">
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import type { EncounterState } from "#lib/encounter.svelte.ts";
-  import type { EntityState } from "#lib/entity.svelte.ts";
   import { abbreviateNumber } from "#lib/utils.ts";
-  import {
-    evaluatePersonalBest,
-    formatPbLogMeta,
-    formatSignedAbbreviated,
-    formatSignedFixed
-  } from "#lib/utils/personalBest.ts";
+  import { formatPbLogMeta, formatSignedAbbreviated, formatSignedFixed } from "#lib/utils/personalBest.ts";
   import { BOSS_ACTIVITY_WINDOW_MS } from "#lib/utils/personalBestMatcher.ts";
 
   interface Props {
     enc: EncounterState;
-    entityState: EntityState;
     compact?: boolean;
     details?: boolean;
     previewDelta?: number;
   }
 
-  let { enc, entityState, compact = false, details = false, previewDelta }: Props = $props();
+  let { enc, compact = false, details = false, previewDelta }: Props = $props();
 
-  let comparison = $derived.by(() => {
-    if (!enc.live || !enc.personalBest || !enc.encounter) return null;
-    const { encounterDamageStats, cleared, lastCombatPacket, fightStart } = enc.encounter;
-    const combatDuration = lastCombatPacket - fightStart;
-    // The meter clock keeps ticking through gaps with no damage packets.
-    if (!cleared && !enc.personalBest.isSupport && enc.duration - combatDuration > BOSS_ACTIVITY_WINDOW_MS) return null;
-    const misc = encounterDamageStats.misc;
-    return evaluatePersonalBest({
-      pb: enc.personalBest,
-      entity: entityState.entity,
-      damageDealt: entityState.damageDealt,
-      baseDamage: entityState.baseDamage,
-      durationMs: cleared ? combatDuration : enc.duration,
-      fightStart,
-      intermissionStart: misc?.intermissionStart,
-      intermissionEnd: misc?.intermissionEnd,
-      rdpsValid: misc?.rdpsValid,
-      match: enc.personalBestMatch,
-      cleared,
-      localSupportBuffs: enc.encounter.localSupportBuffs
-    });
-  });
+  let comparison = $derived(enc.personalBestComparison);
+  let idle = $derived(enc.encounter && enc.duration - (enc.end - enc.encounter.fightStart) > BOSS_ACTIVITY_WINDOW_MS);
   let delta = $derived(previewDelta ?? (comparison?.kind === "dps" ? comparison.deltaPercent : comparison?.deltaScore));
   let deltaColor = $derived((delta ?? 0) >= 0 ? "text-lime-400" : "text-red-300");
 </script>
@@ -71,7 +44,7 @@
         <span>
           <span class="text-neutral-400">{comparison.metric}</span>
           {abbreviateNumber(comparison.liveDps)}
-          <span class="text-neutral-400">now</span>
+          <span class="text-neutral-400">{comparison.held || (match && idle) ? "last match" : "now"}</span>
           &middot;
           {abbreviateNumber(comparison.pbDps)}
           <span class="text-neutral-400">
