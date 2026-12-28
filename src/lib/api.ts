@@ -1,6 +1,6 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { emit, listen } from "@tauri-apps/api/event";
+import { emit, listen, type UnlistenFn } from "@tauri-apps/api/event";
 import { relaunch } from "@tauri-apps/plugin-process";
 
 import type { AppSettings, OverlayGeometry } from "./settings";
@@ -41,6 +41,12 @@ export const toggleWindow = (window: Window): Promise<void> => {
 };
 
 export const setMeterMode = (mini: boolean): Promise<void> => invoke("set_meter_mode", { mini });
+
+export const showMeterWithoutFocus = (): Promise<void> => invoke("show_meter_without_focus");
+
+export const meterShowRevision = (): Promise<number> => invoke("meter_show_revision");
+
+export const autoHideMeter = (revision: number): Promise<void> => invoke("auto_hide_meter", { revision });
 
 export const openMostRecentEncounter = (): Promise<void> => invoke("open_most_recent_encounter");
 
@@ -269,6 +275,21 @@ export const setBossOnlyDamage = (enabled: boolean): Promise<void> => emit("boss
 export const onLatestEncounter = (handler: (event: any) => void) => listen("show-latest-encounter", handler);
 
 export const onRedirectUrl = (handler: (event: any) => void) => listen("redirect-url", handler);
+
+export function listenToMeterEvents(registrations: Promise<UnlistenFn>[]) {
+  const handles: UnlistenFn[] = [];
+  let disposed = false;
+  for (const registration of registrations) {
+    registration.then((unlisten) => {
+      if (disposed) unlisten();
+      else handles.push(unlisten);
+    }, console.error);
+  }
+  return () => {
+    disposed = true;
+    for (const unlisten of handles) unlisten();
+  };
+}
 
 export const onIdentityUpdate = (handler: (event: IdentityEvent) => void) =>
   listen<IdentityEvent>("identity-update", (event) =>

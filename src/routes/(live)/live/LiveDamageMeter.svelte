@@ -55,14 +55,11 @@
   }
 
   $effect(() => {
-    if (misc.raidInProgress) {
-      reset();
-    }
-  });
-
-  $effect(() => {
     misc.reset;
-    reset();
+    meterState = MeterState.PARTY;
+    playerName = "";
+    focusedBoss = "";
+    misc.missingInfo = false;
   });
 
   $effect(() => {
@@ -78,14 +75,6 @@
       }
     }
   });
-
-  function reset() {
-    meterState = MeterState.PARTY;
-    enc.reset();
-    playerName = "";
-    focusedBoss = "";
-    misc.missingInfo = false;
-  }
 
   function handleRightClick(e?: MouseEvent) {
     if (e) {

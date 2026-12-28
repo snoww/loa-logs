@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { UnlistenFn } from "@tauri-apps/api/event";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { onMount } from "svelte";
 
   import {
     ninevehStateRequest,
     onEncounterUpdate,
+    listenToMeterEvents,
     onNinevehUpdate,
     onPhaseTransition,
     onRaidStart,
@@ -14,6 +14,7 @@
   import { EncounterState } from "#lib/encounter.svelte.ts";
   import { misc, nineveh, settings } from "#lib/stores.svelte.ts";
   import type { EncounterEvent } from "#lib/types.ts";
+  import { trackMeterVisibility } from "#lib/utils/meterVisibility.svelte.ts";
   import { trackPersonalBest } from "#lib/utils/personalBest.svelte.ts";
   import { zoneChange } from "#lib/utils/toasts.ts";
 
@@ -28,9 +29,10 @@
       : enc
   );
   let time = $state(+Date.now());
-  let unsubscribe: (() => void) | null = null;
   let zoneTimeout: ReturnType<typeof setTimeout> | undefined;
 
+  let disposed = false;
+  const visibility = trackMeterVisibility(enc, true);
   trackPersonalBest(enc, () => settings.app.general.mini && !settings.app.general.miniEdit);
 
   onMount(() => {
@@ -40,96 +42,64 @@
       }
     }, 1000);
 
-    listenEvents().then((unsub) => {
-      unsubscribe = unsub;
-    });
+    const unsubscribe = listenEvents();
 
     return () => {
-      unsubscribe?.();
+      disposed = true;
+      unsubscribe();
       clearInterval(interval);
       clearTimeout(zoneTimeout);
     };
   });
 
-  async function listenEvents() {
-    let handles: Array<UnlistenFn> = [];
+  function startRaid() {
+    clearTimeout(zoneTimeout);
+    if (!misc.raidInProgress) enc.reset();
+    misc.raidInProgress = true;
+  }
 
-    let handle = await onEncounterUpdate((event) => {
-      if (settings.app.general.mini) {
-        enc.encounter = event.payload;
-      }
-    });
-    handles.push(handle);
-
-    handle = await onRaidStart(() => {
-      clearTimeout(zoneTimeout);
-      misc.raidInProgress = true;
-    });
-    handles.push(handle);
-
-    handle = await onZoneChange((event) => {
-      clearTimeout(zoneTimeout);
-      misc.raidInProgress = false;
-      misc.missingInfo = false;
-      if (!event.payload) {
-        ninevehStateRequest();
-      }
-      zoneTimeout = setTimeout(() => {
-        misc.raidInProgress = true;
-      }, 8000);
-    });
-    handles.push(handle);
-
-    handle = await onPhaseTransition((_) => {
-      clearTimeout(zoneTimeout);
-      misc.raidInProgress = false;
-    });
-    handles.push(handle);
-
-    handle = await onNinevehUpdate((event) => {
-      nineveh.connections = event.payload;
-    });
-    handles.push(handle);
-
-    return () => {
-      for (const unlisten of handles) {
-        unlisten();
-      }
-    };
+  function listenEvents() {
+    return listenToMeterEvents([
+      onEncounterUpdate((event) => {
+        if (settings.app.general.mini) {
+          misc.raidInProgress ??= !!event.payload.fightStart && !event.payload.cleared;
+          enc.encounter = event.payload;
+        }
+      }),
+      onRaidStart(() => {
+        visibility.onRaidStart();
+        startRaid();
+      }),
+      onZoneChange((event) => {
+        if (disposed) return;
+        clearTimeout(zoneTimeout);
+        misc.raidInProgress = false;
+        misc.missingInfo = false;
+        if (!event.payload) {
+          ninevehStateRequest();
+        }
+        zoneTimeout = setTimeout(startRaid, visibility.zoneResetDelay(8000));
+      }),
+      onPhaseTransition((_) => {
+        clearTimeout(zoneTimeout);
+        misc.raidInProgress = false;
+      }),
+      onNinevehUpdate((event) => {
+        nineveh.connections = event.payload;
+      })
+    ]);
   }
 
   $effect(() => {
-    let hideTimeout: ReturnType<typeof setTimeout> | undefined;
     if (settings.app.general.mini && settings.app.general.miniEdit) {
       getCurrentWebviewWindow().show();
-    } else if (settings.app.general.autoShow && settings.app.general.mini) {
-      const appWindow = getCurrentWebviewWindow();
-      if (misc.raidInProgress && enc.encounter?.currentBossName) {
-        appWindow.show();
-      } else {
-        // hide with delay
-        hideTimeout = setTimeout(() => {
-          if (!misc.raidInProgress || !enc.encounter?.currentBossName) {
-            appWindow.hide();
-          }
-        }, settings.app.general.autoHideDelay * 1000);
-      }
     }
-    return () => {
-      if (hideTimeout) clearTimeout(hideTimeout);
-    };
   });
 
   $effect(() => {
     if (nineveh.connections.length === 0) {
       const id = setInterval(() => ninevehStateRequest(), 3000);
       return () => clearInterval(id);
-    }
-  });
-
-  $effect(() => {
-    if (misc.raidInProgress) {
-      enc.reset();
     }
   });
 

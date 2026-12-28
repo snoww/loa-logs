@@ -187,7 +187,8 @@ export const defaultClassColors: Record<string, string> = {
 
 export class Misc {
   liveConnectionListening = $state(false);
-  raidInProgress = $state(false);
+  // A newly opened meter can receive an ongoing fight before its first raid or phase event.
+  raidInProgress = $state<boolean>();
   reset = $state(false);
   paused = $state(false);
   missingInfo = $state(false);

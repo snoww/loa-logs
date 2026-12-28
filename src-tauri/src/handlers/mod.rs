@@ -29,6 +29,9 @@ pub fn generate_handlers() -> Box<dyn Fn(Invoke) -> bool + Send + Sync> {
         delete_encounter,
         delete_encounters,
         toggle_meter_window,
+        show_meter_without_focus,
+        meter_show_revision,
+        auto_hide_meter,
         set_meter_mode,
         toggle_logs_window,
         open_url,
@@ -273,10 +276,44 @@ pub fn toggle_meter_window(app: AppHandle, settings_manager: State<SettingsManag
             }
             meter.hide().unwrap();
         } else {
-            meter.show().unwrap();
+            crate::ui::show_meter_manually(&meter)?;
         }
     }
 
+    Ok(())
+}
+
+#[command]
+pub fn show_meter_without_focus(
+    window: tauri::WebviewWindow,
+    updates: State<crate::ui::encounter_updates::EncounterUpdates>,
+) -> Result<()> {
+    if window.label() != updates.window_label() {
+        return Ok(());
+    }
+
+    #[cfg(target_os = "windows")]
+    crate::ui::show_without_activation(&window)?;
+    #[cfg(not(target_os = "windows"))]
+    window.show()?;
+
+    Ok(())
+}
+
+#[command]
+pub fn meter_show_revision() -> u32 {
+    crate::ui::manual_show_revision()
+}
+
+#[command]
+pub fn auto_hide_meter(
+    window: tauri::WebviewWindow,
+    updates: State<crate::ui::encounter_updates::EncounterUpdates>,
+    revision: u32,
+) -> Result<()> {
+    if window.label() == updates.window_label() && revision == crate::ui::manual_show_revision() {
+        window.hide()?;
+    }
     Ok(())
 }
 

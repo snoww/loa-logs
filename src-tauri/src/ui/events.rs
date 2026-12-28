@@ -98,7 +98,7 @@ pub fn on_menu_event_inner(app_handle: &AppHandle, event: MenuEvent) -> Result<(
                 if let Some(mini) = app_handle.get_mini_window() {
                     if super::layer_shell::is_active() {
                         mini.emit_to(METER_MINI_WINDOW_LABEL, "reset-mini-overlay", ())?;
-                        mini.show()?;
+                        super::show_meter_manually(&mini)?;
                     } else {
                         mini.set_size(DEFAULT_MINI_METER_WINDOW_SIZE)?;
                         mini.set_position(WINDOW_POSITION)?;

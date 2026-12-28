@@ -66,7 +66,7 @@ pub struct MeterWindow(WebviewWindow);
 
 impl WindowExtensions for MeterWindow {
     fn restore_and_focus(&self) {
-        self.0.show().unwrap();
+        super::show_meter_manually(&self.0).unwrap();
         self.0.unminimize().unwrap();
         self.0.set_focus().unwrap();
         self.0.set_ignore_cursor_events(false).unwrap();
@@ -94,7 +94,7 @@ pub struct OtherWindow(WebviewWindow);
 
 impl WindowExtensions for OtherWindow {
     fn restore_and_focus(&self) {
-        self.0.show().unwrap();
+        super::show_meter_manually(&self.0).unwrap();
         self.0.unminimize().unwrap();
         self.0.set_focus().unwrap();
     }
