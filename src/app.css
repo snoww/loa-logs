@@ -54,6 +54,16 @@
   }
 }
 
+/* In WebKitGTK, translate anchors bars to their rows without overriding the sort animation's transform. */
+[data-platform="linux"] tr:has(> td.absolute.-z-10) {
+  translate: 0;
+
+  > td.absolute {
+    top: 0;
+    height: inherit;
+  }
+}
+
 /*
   The default border color has changed to `currentColor` in Tailwind CSS v4,
   so we've added these compatibility styles to make sure everything still

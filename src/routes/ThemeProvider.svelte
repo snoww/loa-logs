@@ -25,5 +25,6 @@
 
     documentElement.dataset.theme = general.accentColor.split("-")[1];
     documentElement.dataset.view = currentWindow.label;
+    if (navigator.platform.startsWith("Linux")) documentElement.dataset.platform = "linux";
   });
 </script>
