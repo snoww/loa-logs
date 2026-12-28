@@ -1,6 +1,7 @@
+import { invoke } from "@tauri-apps/api/core";
+
 import { setBlur } from "#lib/api.ts";
 import { settings } from "#lib/stores.svelte.ts";
-import { invoke } from "@tauri-apps/api/core";
 
 export async function setup() {
   // disable blur on windows 11

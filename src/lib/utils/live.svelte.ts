@@ -1,7 +1,8 @@
-import { addToast } from "#lib/components/Toaster.svelte";
-import { misc } from "#lib/stores.svelte.ts";
 import { Peer, type DataConnection } from "peerjs";
 import { writable } from "svelte/store";
+
+import { addToast } from "#lib/components/Toaster.svelte";
+import { misc } from "#lib/stores.svelte.ts";
 
 import { liveServerListening } from "./toasts";
 

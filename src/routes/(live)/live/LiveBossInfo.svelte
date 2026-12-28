@@ -138,8 +138,9 @@
             {#if bossTotalBars > 1 && boss.maxHp > 0}{bossCurrentBars}x{/if}
             {hpPercent}
             {#if bossShield > 0}
-              <span class="hidden text-sky-200 @min-[14em]:inline" data-tauri-drag-region>+{bossShieldHp.join("")}</span
-              >
+              <span class="hidden text-sky-200 @min-[14em]:inline" data-tauri-drag-region>
+                +{bossShieldHp.join("")}
+              </span>
             {/if}
           {/if}
         </span>
@@ -198,9 +199,9 @@
         </div>
         <!-- name 0k/0k(+0k) (0x)-->
         <div class="flex items-baseline">
-          {bossCurrentHp[0]}<span class="text-xs">{bossCurrentHp[1]}</span>/{bossMaxHp[0]}<span class="text-xs"
-            >{bossMaxHp[1]}</span
-          >
+          {bossCurrentHp[0]}<span class="text-xs">{bossCurrentHp[1]}</span>/{bossMaxHp[0]}<span class="text-xs">
+            {bossMaxHp[1]}
+          </span>
           {#if bossShield > 0}
             <span class="ml-0.5">(+{bossShieldHp[0]}<span class="text-xs">{bossShieldHp[1]}</span>)</span>
           {/if}
@@ -214,9 +215,7 @@
       </div>
     {:else if bossCurrentBars > 1}
       <div class="absolute inset-y-0 right-0 pr-2 tracking-tight">
-        <div class="flex h-full items-center justify-center">
-          {bossCurrentBars}x
-        </div>
+        <div class="flex h-full items-center justify-center">{bossCurrentBars}x</div>
       </div>
     {/if}
   </div>

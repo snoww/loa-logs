@@ -103,10 +103,10 @@
 </script>
 
 {#snippet entry(key: keyof ContributionSplit, name: string)}
-  {@const val = split[key] as StatDamageContribution | undefined}
+  {const val = $derived(split[key] as StatDamageContribution | undefined)}
   {#if val}
-    {@const damageIncrease = Math.max(val.damageDoneByStatPlusValue - val.damageDoneByStat, 0)}
-    {@const increasePct = damageIncrease / val.damageDoneByStat}
+    {const damageIncrease = $derived(Math.max(val.damageDoneByStatPlusValue - val.damageDoneByStat, 0))}
+    {const increasePct = $derived(damageIncrease / val.damageDoneByStat)}
     <span class="text-sm">{name}</span>
     {#if damageIncrease !== 0}
       <span class="text-right font-mono text-sm">
@@ -169,8 +169,8 @@
       {#if typeof value === "string"}
         <span class="text-right text-sm text-neutral-400">{value}</span>
       {:else}
-        {@const gain = value.damageDoneByStatPlusValue - value.damageDoneByStat}
-        <span class="text-right font-mono text-sm" class:text-red-400={gain < 0}>
+        {const gain = $derived(value.damageDoneByStatPlusValue - value.damageDoneByStat)}
+        <span class={["text-right font-mono text-sm", gain < 0 && "text-red-400"]}>
           {gain < 0 ? "-" : "+"}{abbreviateNumber(Math.abs(gain))} ({value.damageDoneByStat > 0
             ? ((100 * gain) / value.damageDoneByStat).toFixed(2)
             : "0.00"}%)
@@ -196,8 +196,8 @@
                 Blunt Thorn uses average crit outcomes with and without its flat bonus, excess crit conversion and crit
                 cap.
               {/if}
-              Supersonic Breakthrough counts damage from speed conversion. Standing Striker includes flat and stacked Evolution
-              Damage and excludes party Brand Power.
+              Supersonic Breakthrough counts damage from speed conversion. Standing Striker includes flat and stacked
+              Evolution Damage and excludes party Brand Power.
             </p>
           </div>
         {/snippet}

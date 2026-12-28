@@ -86,9 +86,7 @@
 </script>
 
 {#snippet stats(stat: string, rate: number)}
-  <p>
-    {stat}: <span class="font-semibold">{customRound(rate * 100)}%</span>
-  </p>
+  <p>{stat}: <span class="font-semibold">{customRound(rate * 100)}%</span></p>
 {/snippet}
 {#snippet changeBuffType(type: buffTypes)}
   <button
@@ -139,9 +137,7 @@
         <!-- skill name -->
         <div class="flex items-center gap-2">
           <img class="size-7 rounded-sm" src={getSkillIcon(skill.icon)} alt={skill.name} />
-          <div class="font-semibold">
-            {skill.name} #{focusedCast.cast + 1}
-          </div>
+          <div class="font-semibold">{skill.name} #{focusedCast.cast + 1}</div>
         </div>
 
         <!-- cast time -->
@@ -150,23 +146,19 @@
             <!-- instant cast / instant hit / no hit -->
             {timestampToMinutesAndSeconds(cast.timestamp, false, true)}
           {:else}
-            {timestampToMinutesAndSeconds(cast.timestamp, false, true)} - {timestampToMinutesAndSeconds(
-              cast.last,
-              false,
-              true
-            )} ({((cast.last - cast.timestamp) / 1000).toFixed(2)}s)
+            {timestampToMinutesAndSeconds(cast.timestamp, false, true)} -
+            {timestampToMinutesAndSeconds(cast.last, false, true)} ({((cast.last - cast.timestamp) / 1000).toFixed(2)}s)
           {/if}
         </div>
 
         <!-- cast summary -->
         <div class="flex flex-col gap-0.5">
+          <div>Total Damage: <span class="font-semibold">{abbreviateNumber(summary.totalCastDamage)}</span></div>
           <div>
-            Total Damage: <span class="font-semibold">{abbreviateNumber(summary.totalCastDamage)}</span>
-          </div>
-          <div>
-            Total Unbuffed Damage: <span class="font-semibold"
-              >{summary.totalCastUnbuffedDamage > 0 ? abbreviateNumber(summary.totalCastUnbuffedDamage) : "N/A"}</span
-            >
+            Total Unbuffed Damage:
+            <span class="font-semibold">
+              {summary.totalCastUnbuffedDamage > 0 ? abbreviateNumber(summary.totalCastUnbuffedDamage) : "N/A"}
+            </span>
           </div>
         </div>
         {#if !cast.hits.length}
@@ -248,9 +240,9 @@
                 {/if}
                 {#if summary.anyNdmg}
                   <td class="w-16 font-semibold">
-                    <QuickTooltip tooltip="Neutral damage (self damage with incoming buffs removed)" class="w-fit"
-                      >nDMG</QuickTooltip
-                    >
+                    <QuickTooltip tooltip="Neutral damage (self damage with incoming buffs removed)" class="w-fit">
+                      nDMG
+                    </QuickTooltip>
                   </td>
                 {/if}
                 <td class="font-semibold">
@@ -266,9 +258,11 @@
             </thead>
             <tbody>
               {#each cast.hits as hit, i (i)}
-                {@const timestamp = timestampToMinutesAndSeconds(hit.timestamp, false, true)}
-                {@const previous = cast.hits[i - 1]?.timestamp ?? cast.timestamp}
-                {@const critColor = !hit.crit ? "" : (hit.criticalTier ?? 1) >= 2 ? "text-red-300" : "text-amber-300"}
+                {const timestamp = $derived(timestampToMinutesAndSeconds(hit.timestamp, false, true))}
+                {const previous = $derived(cast.hits[i - 1]?.timestamp ?? cast.timestamp)}
+                {const critColor = $derived(
+                  !hit.crit ? "" : (hit.criticalTier ?? 1) >= 2 ? "text-red-300" : "text-amber-300"
+                )}
                 <tr>
                   <td class="h-7 font-mono">#{i + 1}</td>
                   <td class="font-mono">
@@ -285,11 +279,13 @@
                     <div class="flex items-center gap-1">
                       {#if hit.crit}
                         <QuickTooltip
-                          tooltip={hit.criticalTier
-                            ? `${critTierNames[hit.criticalTier]} Critical Hit`
-                            : "Critical Hit"}
-                          class="w-fit {critColor}">C{hit.criticalTier ?? ""}</QuickTooltip
+                          tooltip={
+                            hit.criticalTier ? `${critTierNames[hit.criticalTier]} Critical Hit` : "Critical Hit"
+                          }
+                          class="w-fit {critColor}"
                         >
+                          C{hit.criticalTier ?? ""}
+                        </QuickTooltip>
                       {/if}
                       {#if hit.backAttack}
                         <QuickTooltip tooltip="Back Attack" class="w-fit text-blue-300">B</QuickTooltip>
@@ -336,7 +332,7 @@
                   {#if summary.anyNdmg}
                     <td class="font-mono">
                       {#if hit.rdpsDamageReceived > 0}
-                        {@const ndmg = hit.damage - hit.rdpsDamageReceived}
+                        {const ndmg = $derived(hit.damage - hit.rdpsDamageReceived)}
                         <QuickTooltip tooltip={ndmg.toLocaleString()} class="w-fit">
                           {abbreviateNumber(ndmg)}
                         </QuickTooltip>

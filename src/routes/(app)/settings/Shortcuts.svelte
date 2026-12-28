@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { misc, settings } from "#lib/stores.svelte.ts";
-  import { registerShortcuts, shortcuts } from "#lib/utils/shortcuts.ts";
-  import { createDialog, melt } from "@melt-ui/svelte";
+  import { createDialog } from "@melt-ui/svelte";
   import { unregisterAll } from "@tauri-apps/plugin-global-shortcut";
   import { onDestroy, onMount } from "svelte";
   import { fade } from "svelte/transition";
+
+  import { misc, settings } from "#lib/stores.svelte.ts";
+  import { melt } from "#lib/utils/melt.ts";
+  import { registerShortcuts, shortcuts } from "#lib/utils/shortcuts.ts";
 
   const {
     elements: { trigger, portalled, overlay, content, title, description, close },
@@ -93,7 +95,8 @@
         currentAction = action;
         listen();
       }}
-      use:melt={$trigger}
+      {...$trigger}
+      {@attach melt(trigger)}
     >
       {shortcut || "None"}
     </button>
@@ -107,20 +110,31 @@
 </div>
 
 {#if $open}
-  <div use:melt={$portalled}>
-    <div use:melt={$overlay} class="fixed inset-0 z-50 bg-black/50" transition:fade={{ duration: 150 }}></div>
+  <div {...$portalled} {@attach melt(portalled)}>
+    <div
+      {...$overlay}
+      {@attach melt(overlay)}
+      class="fixed inset-0 z-50 bg-black/50"
+      transition:fade={{ duration: 150 }}
+    ></div>
     <div
       class="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[90vw] max-w-[450px] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-neutral-800 p-4 shadow-lg
       {settings.app.general.accentColor} flex flex-col items-center gap-4 text-white"
-      use:melt={$content}
+      {...$content}
+      {@attach melt(content)}
     >
-      <h2 use:melt={$title} class="font-semibold">Record Shortcut</h2>
-      <p use:melt={$description} class="min-w-40 rounded bg-neutral-900 px-4 text-center font-mono">
+      <h2 {...$title} {@attach melt(title)} class="font-semibold">Record Shortcut</h2>
+      <p
+        {...$description}
+        {@attach melt(description)}
+        class="min-w-40 rounded bg-neutral-900 px-4 text-center font-mono"
+      >
         {keys.length === 0 ? "listening..." : keys.join(" + ")}
       </p>
       <div class="flex items-center gap-30 pt-5">
         <button
-          use:melt={$close}
+          {...$close}
+          {@attach melt(close)}
           class="rounded-md bg-accent-500/70 px-2 py-1 hover:bg-accent-500/60"
           onclick={() => {
             if (currentAction) {

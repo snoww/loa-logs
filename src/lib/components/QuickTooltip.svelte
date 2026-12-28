@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { createTooltip, melt } from "@melt-ui/svelte";
+  import { createTooltip } from "@melt-ui/svelte";
   import { getContext, type Snippet } from "svelte";
   import { fade } from "svelte/transition";
+
+  import { melt } from "#lib/utils/melt.ts";
 
   const isCompact = getContext<() => boolean>("compact-live-meter");
   const {
@@ -74,7 +76,7 @@
 </script>
 
 {#if tooltip}
-  <div use:melt={$trigger} class={rest.class || ""}>
+  <div {...$trigger} {@attach melt(trigger)} class={rest.class || ""}>
     {@render children()}
   </div>
 {:else}
@@ -82,19 +84,23 @@
 {/if}
 
 {#if $open}
-  {@const compact = isCompact?.()}
+  {const compact = $derived(isCompact?.())}
   <div
     {@attach tooltipVisibility}
-    use:melt={$content}
+    {...$content}
+    {@attach melt(content)}
     transition:fade={{ duration: 100 }}
-    class:compact-meter-tooltip={compact}
-    class:pointer-events-none={$disableHoverableContent}
-    class="border p-0 {compact
-      ? 'z-70 max-w-[min(24rem,100vw_-_16px)] rounded-[2px] border-meter-tooltip-border bg-meter-tooltip tabular-nums shadow-[0_3px_12px_#0008]'
-      : 'z-50 rounded-md border-neutral-700 bg-neutral-800 shadow-xl'}"
+    class={[
+      "border p-0",
+      compact
+        ? "z-70 max-w-[min(24rem,100vw_-_16px)] rounded-[2px] border-meter-tooltip-border bg-meter-tooltip tabular-nums shadow-[0_3px_12px_#0008]"
+        : "z-50 rounded-md border-neutral-700 bg-neutral-800 shadow-xl",
+      { "compact-meter-tooltip": compact, "pointer-events-none": $disableHoverableContent }
+    ]}
   >
     <div
-      use:melt={$arrow}
+      {...$arrow}
+      {@attach melt(arrow)}
       class="border-t border-l {compact ? 'rounded-[1px] border-inherit' : 'rounded-tl border-neutral-700'}"
     ></div>
     <div

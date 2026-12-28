@@ -53,17 +53,19 @@
     {@render damageValue(entityState.damageDealtString)}
   </QuickTooltip>
 </td>
-<td class="px-1 text-center" class:font-semibold={enc.compactMeter} class:text-meter-text={enc.compactMeter}>
+<td class={["px-1 text-center", enc.compactMeter && "font-semibold text-meter-text"]}>
   <QuickTooltip tooltip={entityState.dps.toLocaleString()}>
     {@render damageValue(entityState.dpsString)}
   </QuickTooltip>
 </td>
 <td
   class="absolute left-0 -z-10 h-7 px-2 py-1"
-  style={getMeterRowFill(entityState, tweenedValue.current) ??
+  style={
+    getMeterRowFill(entityState, tweenedValue.current) ??
     `background-color: ${
       index % 2 === 1 && settings.app.general.splitLines
         ? rgbLinearShadeAdjust(color, -0.2, 0.6)
         : `rgb(from ${color} r g b / 0.6)`
-    }; width: ${tweenedValue.current}%`}
+    }; width: ${tweenedValue.current}%`
+  }
 ></td>

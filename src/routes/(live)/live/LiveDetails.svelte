@@ -24,9 +24,9 @@
 </script>
 
 <div
-  class={compact
-    ? "text-[clamp(11px,.8125rem,14px)] text-meter-row"
-    : "h-full overflow-hidden bg-neutral-800/80 px-3 py-1"}
+  class={
+    compact ? "text-[clamp(11px,.8125rem,14px)] text-meter-row" : "h-full overflow-hidden bg-neutral-800/80 px-3 py-1"
+  }
 >
   <div
     class="flex items-center gap-2 {compact
@@ -36,8 +36,10 @@
     <div class={compact ? "font-semibold text-meter-text" : "text-medium font-bold"}>Identity Details</div>
     <button
       class={compact ? "text-meter-accent capitalize hover:underline" : "text-neutral-300 hover:text-neutral-200"}
-      onclick={() => (identityEvents = [])}>reset</button
+      onclick={() => (identityEvents = [])}
     >
+      reset
+    </button>
   </div>
   <div class={compact ? "top-0 bg-meter-surface [@media(height>=14rem)]:sticky" : ""}>
     <div
@@ -57,9 +59,11 @@
       <div class="select-text {compact ? '' : 'grid grid-cols-[6rem_6rem_6rem_6rem] gap-x-2 gap-y-1 font-mono'}">
         {#each identityEvents.toReversed() as event (event)}
           <div
-            class={compact
-              ? "grid h-[1.75em] grid-cols-4 items-center border-b border-meter-divider px-[.45em] hover:bg-meter-hover"
-              : "contents"}
+            class={
+              compact
+                ? "grid h-[1.75em] grid-cols-4 items-center border-b border-meter-divider px-[.45em] hover:bg-meter-hover"
+                : "contents"
+            }
           >
             <p>+{customRound((event.timestamp - startTime) / 1000, 2)}s</p>
             <p class="text-right">{event.gauge1.toLocaleString()}</p>

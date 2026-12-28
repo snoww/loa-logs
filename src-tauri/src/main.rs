@@ -14,6 +14,7 @@ mod live;
 mod local;
 mod misc;
 mod models;
+#[cfg(feature = "meter-core")]
 mod nineveh;
 mod settings;
 mod setup;

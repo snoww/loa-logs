@@ -45,12 +45,14 @@
 
 {#each columns as columnDef (columnDef.headerText)}
   {#if columnDef.show(entityState)}
-    {@const active = isActiveSort(columnDef)}
+    {const active = $derived(isActiveSort(columnDef))}
     <td
       class="cursor-default px-1 text-center {compact && active ? 'font-semibold text-meter-text' : ''}"
-      style={active && (!compact || settings.app.meter.showClassColors)
-        ? `background-color: rgb(from ${entityState.color} r g b / 0.05)`
-        : ""}
+      style={
+        active && (!compact || settings.app.meter.showClassColors)
+          ? `background-color: rgb(from ${entityState.color} r g b / 0.05)`
+          : ""
+      }
     >
       {#snippet tooltip()}
         {#if columnDef.valueTooltip}
@@ -66,12 +68,13 @@
 {/each}
 
 <td
-  class="absolute left-0 -z-10 h-7 px-2 py-1"
-  class:shadow-md={shadow}
-  style={getMeterRowFill(entityState, tweenedValue.current) ??
+  class={["absolute left-0 -z-10 h-7 px-2 py-1", shadow && "shadow-md"]}
+  style={
+    getMeterRowFill(entityState, tweenedValue.current) ??
     `background-color: ${
       index % 2 === 1 && settings.app.general.splitLines
         ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
         : `rgb(from ${entityState.color} r g b / 0.6)`
-    }; width: ${tweenedValue.current}%`}
+    }; width: ${tweenedValue.current}%`
+  }
 ></td>

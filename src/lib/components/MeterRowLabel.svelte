@@ -58,7 +58,7 @@
 {/snippet}
 
 {#if compact}
-  {@const self = !skill && player.name === state.encounter.localPlayer}
+  {const self = $derived(!skill && player.name === state.encounter.localPlayer)}
   <td class="[&_img]:size-[1.25em] [&_img]:max-w-none">
     <div class="flex items-center gap-[.3em] px-[.45em]">
       {#if player.entityType !== EntityType.BOSS || skill?.icon}

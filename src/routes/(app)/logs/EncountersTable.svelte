@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { SvelteSet } from "svelte/reactivity";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { difficultyColor } from "#lib/components/Snippets.svelte";
   import { raidGates } from "#lib/constants/encounters.ts";
@@ -14,7 +16,6 @@
     isSupportSpec,
     timestampToMinutesAndSeconds
   } from "#lib/utils.ts";
-  import type { SvelteSet } from "svelte/reactivity";
 
   let {
     overview,
@@ -43,17 +44,20 @@
   />
 {/snippet}
 {#snippet encounterPreview(encounter: EncounterPreview)}
-  {@const gate = raidGates[encounter.bossName]}
-  {@const isSupport = isSupportSpec(encounter.spec)}
-  {@const buffs = [encounter.supportAp, encounter.supportBrand, encounter.supportIdentity, encounter.supportHyper]}
-  {@const localPlayerIndex = encounter.names.indexOf(encounter.localPlayer)}
+  {const gate = $derived(raidGates[encounter.bossName])}
+  {const isSupport = $derived(isSupportSpec(encounter.spec))}
+  {const buffs = $derived([
+    encounter.supportAp,
+    encounter.supportBrand,
+    encounter.supportIdentity,
+    encounter.supportHyper
+  ])}
+  {const localPlayerIndex = $derived(encounter.names.indexOf(encounter.localPlayer))}
   <tr class="items-center border-b border-neutral-700/50 hover:bg-neutral-800">
     <!-- Encounter ID -->
     <td class="text-center">
       {#if !selectMode}
-        <div class="p-2" class:text-lime-400={encounter.cleared}>
-          #{encounter.id}
-        </div>
+        <div class={["p-2", encounter.cleared && "text-lime-400"]}>#{encounter.id}</div>
       {:else}
         {@render checkbox(encounter.id)}
       {/if}
@@ -189,20 +193,26 @@
         class="hidden w-28 cursor-pointer px-1 text-right md:table-cell {encounterFilter.sort === 'my_dps'
           ? 'text-accent-500/80'
           : 'hover:opacity-80'}"
-        onclick={() => changeSort("my_dps")}>Performance</th
+        onclick={() => changeSort("my_dps")}
       >
+        Performance
+      </th>
       <th
         class="hidden w-20 cursor-pointer px-1 text-right lg:table-cell {encounterFilter.sort === 'my_ndps'
           ? 'text-accent-500/80'
           : 'hover:opacity-80'}"
-        onclick={() => changeSort("my_ndps")}>nDPS</th
+        onclick={() => changeSort("my_ndps")}
       >
+        nDPS
+      </th>
       <th
         class="w-24 cursor-pointer px-1 text-right {encounterFilter.sort === 'duration'
           ? 'text-accent-500/80'
           : 'hover:opacity-80'}"
-        onclick={() => changeSort("duration")}>Duration</th
+        onclick={() => changeSort("duration")}
       >
+        Duration
+      </th>
       <th class="w-24 pr-2 text-right xl:w-36">Date</th>
     </tr>
   </thead>

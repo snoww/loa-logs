@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { createDialog, createDropdownMenu } from "@melt-ui/svelte";
+  import type { FormEventHandler } from "svelte/elements";
+  import { SvelteSet } from "svelte/reactivity";
+  import { fade, fly } from "svelte/transition";
+
   import { deleteEncounters, getLocalCharacters, type CharacterInfo } from "#lib/api.ts";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { classList, classNameToClassId } from "#lib/constants/classes.ts";
@@ -6,10 +11,7 @@
   import { IconFilter, IconTrash, IconX } from "#lib/icons.ts";
   import { encounterFilter, settings } from "#lib/stores.svelte.ts";
   import { getClassIcon } from "#lib/utils.ts";
-  import { createDialog, createDropdownMenu, melt } from "@melt-ui/svelte";
-  import type { FormEventHandler } from "svelte/elements";
-  import { SvelteSet } from "svelte/reactivity";
-  import { fade, fly } from "svelte/transition";
+  import { melt } from "#lib/utils/melt.ts";
 
   let {
     selectMode = $bindable(),
@@ -84,7 +86,7 @@
 
 <div class="flex items-center justify-between py-1">
   <div class="relative flex items-center gap-2">
-    <button class="absolute left-2.5 hover:text-accent-500" use:melt={$trigger}>
+    <button class="absolute left-2.5 hover:text-accent-500" {...$trigger} {@attach melt(trigger)}>
       <QuickTooltip tooltip="Filter encounters" placement="top">
         <IconFilter class={active ? "text-accent-500" : ""} />
       </QuickTooltip>
@@ -98,8 +100,7 @@
       oninput={handleSearchInput}
     />
     <button
-      class="absolute inset-y-0 right-0 flex items-center pr-2"
-      class:hidden={search.length === 0 && !active}
+      class={["absolute inset-y-0 right-0 flex items-center pr-2", { hidden: search.length === 0 && !active }]}
       onclick={() => {
         search = "";
         encounterFilter.search = "";
@@ -111,7 +112,7 @@
   </div>
   <div class="flex items-center gap-4">
     {#if selectMode && selected.size > 0}
-      <button class="group rounded-md border border-neutral-700 p-1" use:melt={$dialogTrigger}>
+      <button class="group rounded-md border border-neutral-700 p-1" {...$dialogTrigger} {@attach melt(dialogTrigger)}>
         <QuickTooltip tooltip="Delete selected encounters">
           <IconTrash class="text-neutral-300 group-hover:text-red-500/70" />
         </QuickTooltip>
@@ -126,14 +127,17 @@
         if (!selectMode) {
           selected.clear();
         }
-      }}>select</button
+      }}
     >
+      select
+    </button>
   </div>
 </div>
 
 {#if $open}
   <div
-    use:melt={$menu}
+    {...$menu}
+    {@attach melt(menu)}
     class="z-20 flex max-h-96 w-96 flex-col rounded-md border border-neutral-600 bg-neutral-800/80 text-sm text-neutral-200 shadow-lg backdrop-blur-lg {settings
       .app.general.accentColor}"
     transition:fly={{ duration: 150, y: -10 }}
@@ -273,21 +277,30 @@
 {/if}
 
 {#if $dialogOpen}
-  <div use:melt={$portalled}>
-    <div use:melt={$overlay} class="fixed inset-0 z-50 bg-black/50" transition:fade={{ duration: 150 }}></div>
+  <div {...$portalled} {@attach melt(portalled)}>
+    <div
+      {...$overlay}
+      {@attach melt(overlay)}
+      class="fixed inset-0 z-50 bg-black/50"
+      transition:fade={{ duration: 150 }}
+    ></div>
     <div
       class="fixed top-1/2 left-1/2 z-50 max-h-[85vh] w-[90vw] max-w-[450px] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-neutral-800 p-4 shadow-lg
       {settings.app.general.accentColor} flex flex-col items-center gap-4 text-white"
-      use:melt={$content}
+      {...$content}
+      {@attach melt(content)}
     >
-      <h2 use:melt={$title} class="font-semibold">Delete Encounters</h2>
-      <p use:melt={$description} class="text-center">
+      <h2 {...$title} {@attach melt(title)} class="font-semibold">Delete Encounters</h2>
+      <p {...$description} {@attach melt(description)} class="text-center">
         Are you sure you want to delete the {selected.size} selected encounter(s)? This action is irreversible.
       </p>
       <div class="flex items-center gap-28 pt-5">
-        <button use:melt={$close} class="rounded-md bg-neutral-700 p-1 hover:bg-neutral-700/80"> Close </button>
+        <button {...$close} {@attach melt(close)} class="rounded-md bg-neutral-700 p-1 hover:bg-neutral-700/80">
+          Close
+        </button>
         <button
-          use:melt={$close}
+          {...$close}
+          {@attach melt(close)}
           class="rounded-md bg-red-500/70 p-1 hover:bg-red-500/60"
           onclick={async () => {
             await deleteEncounters({

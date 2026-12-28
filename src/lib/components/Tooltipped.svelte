@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { createTooltip, melt } from "@melt-ui/svelte";
+  import { createTooltip } from "@melt-ui/svelte";
   import type { Snippet } from "svelte";
   import { fade } from "svelte/transition";
+
+  import { melt } from "#lib/utils/melt.ts";
 
   const {
     tooltip,
@@ -39,7 +41,7 @@
 </script>
 
 {#if tooltip}
-  <div use:melt={$trigger} class={rest.class || ""}>
+  <div {...$trigger} {@attach melt(trigger)} class={rest.class || ""}>
     {@render children()}
   </div>
 {:else}
@@ -48,12 +50,16 @@
 
 {#if $open}
   <div
-    use:melt={$content}
+    {...$content}
+    {@attach melt(content)}
     transition:fade={{ duration: 100 }}
-    class="z-50 rounded-lg border border-neutral-600 bg-neutral-800 p-2 text-center shadow-sm {rest.contentClass || ''}"
-    class:max-w-[400px]={!widthExtendible}
+    class={[
+      "z-50 rounded-lg border border-neutral-600 bg-neutral-800 p-2 text-center shadow-sm",
+      rest.contentClass,
+      { "max-w-[400px]": !widthExtendible }
+    ]}
   >
-    <div class="border-t border-l border-neutral-600" use:melt={$arrow}></div>
+    <div class="border-t border-l border-neutral-600" {...$arrow} {@attach melt(arrow)}></div>
     {#if typeof tooltip === "function"}
       {@render tooltip()}
     {:else if typeof tooltip === "string"}

@@ -35,6 +35,7 @@ fn process_snapshot() -> System {
                 .without_tasks(),
         ),
     )
+    .expect("sysinfo supports process snapshots on Windows and Linux")
 }
 
 /// Find a running nineveh process belonging to this installation — i.e. a process named

@@ -1,6 +1,6 @@
 import type { CustomSeriesOption } from "echarts/charts";
 import { format } from "echarts/core";
-import Heap from "heap-js";
+import { Heap } from "heap-js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { bossHpMap } from "#lib/constants/encounters.ts";
@@ -8,7 +8,6 @@ import { settings } from "#lib/stores.svelte.ts";
 import {
   BossHpLog,
   IncapacitationEventType,
-  MiniSkill,
   OpenerSkill,
   type Encounter,
   type Entity,
@@ -460,41 +459,24 @@ function getSkillTimelineTooltip(skills: Skill[], log: "skillCastLog" | "castLog
   };
 }
 
-export function getOpenerSkills(skills: Skill[], x: number): OpenerSkill[] {
-  const comparator = (a: MiniSkill, b: MiniSkill) => a.castLog[0] - b.castLog[0];
+export function getOpenerSkills(skills: Skill[], limit: number): OpenerSkill[] {
+  if (limit <= 0) return [];
 
-  const minHeap = new Heap(comparator);
+  const heap = new Heap<{ skill: Skill; index: number }>((a, b) => a.skill.castLog[a.index] - b.skill.castLog[b.index]);
   for (const skill of skills) {
-    minHeap.push({
-      name: skill.name,
-      icon: skill.icon,
-      castLog: skill.castLog.slice()
-    });
+    if (skill.castLog.length) heap.push({ skill, index: 0 });
   }
 
   const result: OpenerSkill[] = [];
-
-  while (result.length < x && minHeap.size() > 0) {
-    // Pop the object with the smallest cast_log[0]
-    const skill = minHeap.pop();
-    if (skill === undefined) {
-      break;
-    }
-
-    // Push the object's name to the result array
+  for (const cursor of heap.drain()) {
+    const { skill } = cursor;
     result.push(new OpenerSkill(skill.name, skill.icon));
+    if (result.length >= limit) break;
 
-    // Remove the first element from the object's cast_log
-    skill.castLog.shift();
-
-    // If the object's cast_log still has elements, re-insert it into the heap
-    if (skill.castLog.length > 0) {
-      minHeap.push(skill);
-    }
+    cursor.index++;
+    if (cursor.index < skill.castLog.length) heap.push(cursor);
   }
-
-  // Return the first x names
-  return result.slice(0, x);
+  return result;
 }
 
 export const contributionPieTooltip = {

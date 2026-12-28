@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
   import tinygradient from "tinygradient";
 
   import { chartable, chartTooltipTheme, type EChartsOptions } from "#lib/charts.ts";
@@ -146,7 +147,8 @@
   <div class="flex flex-col gap-2 p-2">
     <div class="flex flex-col items-start gap-1">
       <span class="text-sm text-neutral-300">
-        Your crits were <span class="font-semibold {luckClass[1]}">
+        Your crits were
+        <span class="font-semibold {luckClass[1]}">
           {luckClass[0]}
         </span>
         this fight (top
@@ -158,7 +160,7 @@
         ).toFixed(2)}%) {damageDiff >= 0 ? "more" : "less"} damage than expected.
       </span>
 
-      <div class="h-[270px] w-full" use:chartable={distributionOptions}></div>
+      <div class="h-[270px] w-full" {@attach fromAction(chartable, () => distributionOptions)}></div>
     </div>
   </div>
 </Card>

@@ -58,7 +58,8 @@ export async function takeScreenshot(div?: HTMLElement) {
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 
     const blob = await snapdom.toBlob(div, {
-      type: "png",
+      format: "png",
+      compress: false,
       embedFonts: true,
       backgroundColor: "#27272A"
     });

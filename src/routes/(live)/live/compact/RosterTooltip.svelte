@@ -61,9 +61,9 @@
 </script>
 
 {#snippet player()}
-  {@const passive = entity.arkPassiveData}
-  {@const grid = passive?.arkGridOrder}
-  <div class="player grid gap-1" class:split={grid && row.isPlayer && !row.isSupport}>
+  {const passive = $derived(entity.arkPassiveData)}
+  {const grid = $derived(passive?.arkGridOrder)}
+  <div class={["player grid gap-1", grid && row.isPlayer && !row.isSupport && "split"]}>
     <div class="col-span-full flex items-baseline justify-between gap-3">
       {@render playerName(state)}
       {#if entity.combatPower}
@@ -76,7 +76,7 @@
         <span>{buffPerformance == null ? "-" : `${buffPerformance.toFixed(1)}%`}</span>
       </div>
     {:else if row.isPlayer}
-      {@const columns = compactColumns(enc.curSettings.positionalDmgPercent)}
+      {const columns = $derived(compactColumns(enc.curSettings.positionalDmgPercent))}
       <div class="col-span-full grid grid-cols-4 gap-3 text-center">
         {#each ["AP", "Brand", "Identity", "T skill"] as label, i (label)}
           <span><span class="block text-meter-muted">{label}</span>{rate(row.buffs[i])}</span>
@@ -88,7 +88,7 @@
       </div>
     {/if}
     {#if grid}
-      {@const names = getArkGridOrderNames(passive.enlightenment)}
+      {const names = $derived(getArkGridOrderNames(passive?.enlightenment))}
       <div class="cores grid grid-cols-[auto_1fr] gap-x-3 border-t border-white/10 pt-1">
         <span class="text-meter-muted">Ark Grid</span>
         <div class="grid grid-cols-[auto_1fr] items-center gap-x-1">
@@ -106,7 +106,7 @@
   {#if metric === "player"}
     {@render player()}
   {:else if typeof metric === "number"}
-    {@const icon = getBuffIcons(entity.classId)[metric]}
+    {const icon = $derived(getBuffIcons(entity.classId)[metric])}
     <div class="flex items-center gap-1">
       {#if icon}<img src={getSkillIcon(icon)} alt="" class="size-[1.3em]" />{/if}
       <span class="text-meter-accent">{buffNames[metric]}</span>
@@ -126,7 +126,7 @@
   {:else if metric === "crit"}
     <span class="text-meter-muted">Crit</span> {rate(row.crit)}
   {:else if metric === "ndps" || metric === "rdps"}
-    {@const label = metric === "ndps" ? "nDPS" : "rDPS"}
+    {const label = $derived(metric === "ndps" ? "nDPS" : "rDPS")}
     <div><span class="text-meter-muted">{label}</span> {state[metric].toLocaleString()}</div>
     <div><span class="text-meter-muted">Self DMG</span> {state.baseDamage.toLocaleString()}</div>
     {#if metric === "rdps"}

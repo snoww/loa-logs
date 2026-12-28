@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createDropdownMenu, melt } from "@melt-ui/svelte";
+  import { createDropdownMenu } from "@melt-ui/svelte";
   import { getCurrentWebviewWindow } from "@tauri-apps/api/webviewWindow";
   import { MediaQuery } from "svelte/reactivity";
   import { fly } from "svelte/transition";
@@ -22,6 +22,7 @@
   } from "#lib/icons.ts";
   import { misc, screenshot, settings } from "#lib/stores.svelte.js";
   import { abbreviateNumber, takeScreenshot, timestampToMinutesAndSeconds } from "#lib/utils.ts";
+  import { melt } from "#lib/utils/melt.ts";
 
   import LiveBossInfo from "./LiveBossInfo.svelte";
 
@@ -64,7 +65,8 @@
 
 {#snippet menuItem(label: string, Icon: typeof IconUndo, action: () => void)}
   <button
-    use:melt={$item}
+    {...$item}
+    {@attach melt(item)}
     class="group flex items-center gap-2 {compact
       ? 'h-[2em] w-full shrink-0 px-[.65em] outline-hidden focus:bg-meter-hover focus:text-meter-accent'
       : 'justify-between'}"
@@ -206,7 +208,8 @@
 
         <!-- dropdown menu trigger -->
         <button
-          use:melt={$trigger}
+          {...$trigger}
+          {@attach melt(trigger)}
           class={[
             compactButton,
             compact &&
@@ -238,7 +241,8 @@
 <!-- dropdown menu content -->
 {#if $open}
   <div
-    use:melt={$menu}
+    {...$menu}
+    {@attach melt(menu)}
     class={[
       "noscroll flex flex-col",
       compact
@@ -270,7 +274,7 @@
     {/if}
     {@render menuItem("Settings", IconSettings, () => openUrl("settings"))}
     {#if !compact}
-      <div use:melt={$arrow}></div>
+      <div {...$arrow} {@attach melt(arrow)}></div>
     {/if}
   </div>
 {/if}

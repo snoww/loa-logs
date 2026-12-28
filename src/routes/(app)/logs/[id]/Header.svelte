@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from "$app/state";
+
   import { toggleEncounterFavorite } from "#lib/api.ts";
   import BossOnlyDamage from "#lib/components/BossOnlyDamage.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
@@ -69,7 +70,7 @@
               <IconStar class="size-5 shrink-0 group-hover:text-yellow-400 {fav ? 'text-yellow-400' : ''}" />
             </QuickTooltip>
           </button>
-          <span class:text-lime-400={encounter.cleared}>#{id}: </span>
+          <span class={{ "text-lime-400": encounter.cleared }}>#{id}:</span>
           {encounter.currentBossName || "No Boss"}
         </h1>
       </div>

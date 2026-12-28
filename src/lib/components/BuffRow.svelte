@@ -54,6 +54,8 @@
 {/if}
 <td
   class="absolute left-0 -z-10 h-7 px-2 py-1"
-  style={getMeterRowFill(entityState, tweenedValue.current) ??
-    `background-color: rgb(from ${entityState.color} r g b / ${alpha}); width: ${tweenedValue.current}%`}
+  style={
+    getMeterRowFill(entityState, tweenedValue.current) ??
+    `background-color: rgb(from ${entityState.color} r g b / ${alpha}); width: ${tweenedValue.current}%`
+  }
 ></td>

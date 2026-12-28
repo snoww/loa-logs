@@ -32,7 +32,5 @@
 {/snippet}
 
 <QuickTooltip {tooltip}>
-  <div class="relative z-20">
-    {buffDetails.percentage}<span class="text-xxs text-neutral-300">%</span>
-  </div>
+  <div class="relative z-20">{buffDetails.percentage}<span class="text-xxs text-neutral-300">%</span></div>
 </QuickTooltip>

@@ -1,5 +1,4 @@
-use strum::EnumProperty;
-use strum_macros::{AsRefStr, EnumString};
+use strum::{AsRefStr, EnumProperty, EnumString};
 use tauri::{
     AppHandle, Runtime,
     menu::{Menu, MenuBuilder},

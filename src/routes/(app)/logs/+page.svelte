@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { invoke } from "@tauri-apps/api/core";
+  import { untrack } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
+
   import { loadEncountersPreview } from "#lib/api.ts";
   import { classNameToClassId } from "#lib/constants/classes.ts";
   import { encounterMap } from "#lib/constants/encounters.ts";
   import { encounterFilter, settings } from "#lib/stores.svelte.ts";
   import { type EncountersOverview } from "#lib/types.ts";
-  import { invoke } from "@tauri-apps/api/core";
-  import { untrack } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
 
   import Header from "../Header.svelte";
   import EncountersTable from "./EncountersTable.svelte";

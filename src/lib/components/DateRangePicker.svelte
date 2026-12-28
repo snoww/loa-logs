@@ -1,11 +1,13 @@
 <script lang="ts">
-  import QuickTooltip from "#lib/components/QuickTooltip.svelte";
-  import { IconCalendar, IconChevronLeft, IconChevronRight, IconRotateCcw, IconX } from "#lib/icons.ts";
   import { CalendarDate, type DateValue } from "@internationalized/date";
-  import { createDateRangePicker, melt, type DateRange } from "@melt-ui/svelte";
+  import { createDateRangePicker, type DateRange } from "@melt-ui/svelte";
   import { onDestroy } from "svelte";
   import { get, writable } from "svelte/store";
   import { fade } from "svelte/transition";
+
+  import QuickTooltip from "#lib/components/QuickTooltip.svelte";
+  import { IconCalendar, IconChevronLeft, IconChevronRight, IconRotateCcw, IconX } from "#lib/icons.ts";
+  import { melt } from "#lib/utils/melt.ts";
 
   type Props = {
     startDate: string;
@@ -116,9 +118,14 @@
 </script>
 
 <div class="relative">
-  <div use:melt={$field} class="flex h-9 items-center rounded-md border border-neutral-700 bg-neutral-800">
+  <div
+    {...$field}
+    {@attach melt(field)}
+    class="flex h-9 items-center rounded-md border border-neutral-700 bg-neutral-800"
+  >
     <button
-      use:melt={$trigger}
+      {...$trigger}
+      {@attach melt(trigger)}
       type="button"
       class="flex h-full min-w-64 items-center gap-2 px-2 text-left text-sm text-neutral-200 outline-none hover:bg-neutral-700/50 focus-visible:ring-1 focus-visible:ring-accent-500"
       aria-label={label}
@@ -152,24 +159,27 @@
 
   {#if $open}
     <div
-      use:melt={$content}
+      {...$content}
+      {@attach melt(content)}
       transition:fade={{ duration: 100 }}
       class="z-50 mt-1 w-[18rem] rounded-md border border-neutral-700 bg-neutral-800 p-3 text-neutral-100 shadow-xl"
     >
-      <div use:melt={$calendar} class="flex flex-col gap-3">
+      <div {...$calendar} {@attach melt(calendar)} class="flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <button
-            use:melt={$prevButton}
+            {...$prevButton}
+            {@attach melt(prevButton)}
             type="button"
             class="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-700 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <IconChevronLeft class="size-4" />
           </button>
 
-          <div use:melt={$heading} class="text-sm font-medium text-neutral-100">{$headingValue}</div>
+          <div {...$heading} {@attach melt(heading)} class="text-sm font-medium text-neutral-100">{$headingValue}</div>
 
           <button
-            use:melt={$nextButton}
+            {...$nextButton}
+            {@attach melt(nextButton)}
             type="button"
             class="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-700 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
           >
@@ -178,7 +188,7 @@
         </div>
 
         {#each $months as month (month.value.toString())}
-          <table use:melt={$grid} class="w-full table-fixed border-collapse">
+          <table {...$grid} {@attach melt(grid)} class="w-full table-fixed border-collapse">
             <thead aria-hidden="true">
               <tr>
                 {#each $weekdays as day, index (`${day}-${index}`)}
@@ -195,7 +205,7 @@
                       aria-disabled={$isDateDisabled(date) || $isDateUnavailable(date)}
                       class="p-0.5 text-center"
                     >
-                      <div use:melt={$cell(date, month.value)} class={dayClasses(date, month.value)}>
+                      <div {...$cell(date, month.value)} {@attach melt(cell)} class={dayClasses(date, month.value)}>
                         {date.day}
                       </div>
                     </td>

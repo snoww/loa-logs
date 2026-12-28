@@ -18,9 +18,10 @@
 
 <script lang="ts">
   import { page } from "$app/state";
-  import { settings } from "#lib/stores.svelte.ts";
   import { createToaster } from "@melt-ui/svelte";
   import { flip } from "svelte/animate";
+
+  import { settings } from "#lib/stores.svelte.ts";
 
   import Toast from "./Toast.svelte";
 
@@ -32,7 +33,7 @@
     ? 'inset-x-0 bottom-3 items-center gap-1'
     : 'right-0 bottom-0 items-end gap-2'} 
   "
-  use:portal
+  {@attach (node) => portal(node).destroy}
 >
   {#each $toasts as toast (toast.id)}
     <div animate:flip={{ duration: 500 }}>

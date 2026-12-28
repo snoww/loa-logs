@@ -1,4 +1,9 @@
 <script lang="ts">
+  import { openUrl } from "@tauri-apps/plugin-opener";
+  import { tick } from "svelte";
+  import { cubicOut } from "svelte/easing";
+  import { Tween } from "svelte/motion";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { estherNameToIcon } from "#lib/constants/esthers.ts";
   import type { EncounterState } from "#lib/encounter.svelte.js";
@@ -7,10 +12,6 @@
   import { screenshot, settings } from "#lib/stores.svelte.js";
   import { EntityType, type Entity } from "#lib/types.ts";
   import { getClassIcon, isNameValid, LOA_BIBLE_URL } from "#lib/utils.ts";
-  import { openUrl } from "@tauri-apps/plugin-opener";
-  import { tick } from "svelte";
-  import { cubicOut } from "svelte/easing";
-  import { Tween } from "svelte/motion";
 
   import { logColumns } from "./DamageMeterColumns.svelte";
   import PersonalBestIndicator from "./PersonalBestIndicator.svelte";
@@ -77,7 +78,15 @@
           <ArkPassiveTooltip state={entityState} />
         {/if}
       </div>
-      {#if !screenshot.state && entity.entityType === EntityType.PLAYER && ((enc.live && settings.app.meter.profileShortcut) || (!enc.live && isNameValid(entityState.entity.name) && hovering && entityState.entity.entityType === EntityType.PLAYER))}
+      {#if
+        !screenshot.state &&
+        entity.entityType === EntityType.PLAYER &&
+        ((enc.live && settings.app.meter.profileShortcut) ||
+          (!enc.live &&
+            isNameValid(entityState.entity.name) &&
+            hovering &&
+            entityState.entity.entityType === EntityType.PLAYER))
+      }
         <button
           class="shrink-0"
           title="View Character Profile"
@@ -102,7 +111,13 @@
         </button>
       {/if}
     </div>
-    {#if enc.live && settings.app.meter.personalBest && entity.entityType === EntityType.PLAYER && entity.name === enc.localPlayer && enc.personalBest}
+    {#if
+      enc.live &&
+      settings.app.meter.personalBest &&
+      entity.entityType === EntityType.PLAYER &&
+      entity.name === enc.localPlayer &&
+      enc.personalBest
+    }
       <PersonalBestIndicator {enc} />
     {/if}
   </div>
@@ -110,14 +125,15 @@
 
 {#each logColumns as columnDef (columnDef.headerText)}
   {#if columnDef.show(enc)}
-    {@const isActiveSort =
+    {const isActiveSort = $derived(
       sortable &&
-      ((enc.playerSort === "dps" && columnDef.headerText === "DPS") ||
-        (enc.playerSort === "ndps" && columnDef.headerText === "nDPS") ||
-        (enc.playerSort === "rdps" && columnDef.headerText === "rDPS") ||
-        (enc.playerSort === "stagger" && columnDef.headerText === "STAG"))}
-    {@const isEncounterSource = [EntityType.DARK_GRENADE, EntityType.NPC_BONUS, EntityType.ATROPINE].includes(
-      entity.entityType
+        ((enc.playerSort === "dps" && columnDef.headerText === "DPS") ||
+          (enc.playerSort === "ndps" && columnDef.headerText === "nDPS") ||
+          (enc.playerSort === "rdps" && columnDef.headerText === "rDPS") ||
+          (enc.playerSort === "stagger" && columnDef.headerText === "STAG"))
+    )}
+    {const isEncounterSource = $derived(
+      [EntityType.DARK_GRENADE, EntityType.NPC_BONUS, EntityType.ATROPINE].includes(entity.entityType)
     )}
     <td class="cursor-default px-1 text-center {isActiveSort ? 'bg-white/3' : ''}">
       {#snippet tooltip()}
@@ -138,7 +154,6 @@
 {/each}
 
 <td
-  class="absolute left-0 -z-10 h-7 px-2 py-1"
-  class:shadow-md={shadow}
+  class={["absolute left-0 -z-10 h-7 px-2 py-1", shadow && "shadow-md"]}
   style="background-color: rgb(from {entityState.color} r g b / {alpha}); width: {tweenedValue.current}%"
 ></td>

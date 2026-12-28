@@ -21,7 +21,7 @@
   );
 </script>
 
-<table class="relative isolate w-full table-fixed" class:compact-table={compact}>
+<table class={["relative isolate w-full table-fixed", compact && "compact-table"]}>
   <thead class="sticky top-0 z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
     <tr class="bg-neutral-900 tracking-tight">
       {#if compact}
@@ -38,7 +38,7 @@
       </th>
     </tr>
   </thead>
-  <tbody class="relative z-10" class:text-neutral-200={!compact}>
+  <tbody class={["relative z-10", !compact && "text-neutral-200"]}>
     {#each enc.bosses as boss, i (boss.name)}
       <tr
         class="h-7 px-2 py-1 {settings.app.general.underlineHovered ? 'hover:underline' : ''}"

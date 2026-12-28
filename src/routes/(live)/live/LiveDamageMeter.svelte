@@ -118,8 +118,8 @@
     >
       <div>Warning: No active game connections.</div>
       <div>
-        If you're already in game, please go back to the <span class="font-bold">Server Select</span> screen (NOT character
-        select) and re-enter the game.
+        If you're already in game, please go back to the <span class="font-bold">Server Select</span> screen (NOT
+        character select) and re-enter the game.
       </div>
     </div>
   {/if}
@@ -127,11 +127,13 @@
   <div
     bind:this={scrollArea}
     class="{screenshot.state ? 'overflow-visible' : 'overflow-scroll'} select-none"
-    style:height={compact
-      ? expand
-        ? "auto"
-        : "calc(100% - 2.75rem)"
-      : `calc(100% - 1.5rem - 1.75rem ${separateBoss ? " - 1.75rem" : ""})`}
+    style:height={
+      compact
+        ? expand
+          ? "auto"
+          : "calc(100% - 2.75rem)"
+        : `calc(100% - 1.5rem - 1.75rem ${separateBoss ? " - 1.75rem" : ""})`
+    }
     oncontextmenu={handleRightClick}
   >
     {#if tab === MeterTab.DAMAGE}
@@ -142,7 +144,7 @@
           <DamageMeterPartySplit {enc} {inspectPlayer} />
         {/if}
       {:else if meterState === MeterState.PLAYER && player !== undefined}
-        <table class="relative isolate w-full table-fixed" class:compact-table={compact}>
+        <table class={["relative isolate w-full table-fixed", compact && "compact-table"]}>
           <PlayerBreakdown entity={player} {enc} {handleRightClick} />
         </table>
       {/if}

@@ -28,7 +28,7 @@
 
 {#each logColumns as columnDef (columnDef.headerText)}
   {#if columnDef.show(enc)}
-    {@const sort = sortable ? getSort(columnDef.headerText) : undefined}
+    {const sort = $derived(sortable ? getSort(columnDef.headerText) : undefined)}
     <th
       class="font-normal {columnDef.width ?? 'w-12'} {sort
         ? 'cursor-pointer underline underline-offset-2'

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { flip } from "svelte/animate";
+
   import type { EncounterState } from "#lib/encounter.svelte.js";
   import { screenshot, settings } from "#lib/stores.svelte.js";
   import { EntityType } from "#lib/types.ts";
-  import { flip } from "svelte/animate";
 
   import DamageMeterHeader from "./DamageMeterHeader.svelte";
   import PlayerRow from "./PlayerRow.svelte";
@@ -101,8 +102,8 @@
       </thead>
       <tbody class="relative z-10 text-neutral-200">
         {#each party.members as member (member.entity.name)}
-          {@const clickable = ![EntityType.DARK_GRENADE, EntityType.NPC_BONUS, EntityType.ATROPINE].includes(
-            member.entity.entityType
+          {const clickable = $derived(
+            ![EntityType.DARK_GRENADE, EntityType.NPC_BONUS, EntityType.ATROPINE].includes(member.entity.entityType)
           )}
           <tr
             animate:flip={{ duration: 200 }}

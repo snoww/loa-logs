@@ -122,7 +122,7 @@
 {/snippet}
 
 {#if overlay}
-  {@const edit = settings.app.general.miniEdit}
+  {const edit = $derived(settings.app.general.miniEdit)}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
     class="absolute {edit ? 'cursor-move' : ''}"

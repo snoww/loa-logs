@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { onMount } from "svelte";
+
   import {
     getCharacterStatistics,
     getLocalCharacters,
@@ -13,7 +15,6 @@
   import { IconRotateCcw } from "#lib/icons.ts";
   import type { CharacterStatistics, RaidStatisticsRow, RecentBestEncounter } from "#lib/types.ts";
   import { getClassIcon, isSupportClassId, isSupportSpec, SUPPORT_SPECS } from "#lib/utils.ts";
-  import { onMount } from "svelte";
 
   import {
     formatDps,
@@ -272,8 +273,10 @@
 </script>
 
 <div
-  class="mx-auto flex h-full min-h-0 max-w-[180rem] flex-col gap-3 overflow-y-auto px-6 py-3 transition-opacity"
-  class:opacity-60={loadingPhase !== null}
+  class={[
+    "mx-auto flex h-full min-h-0 max-w-[180rem] flex-col gap-3 overflow-y-auto px-6 py-3 transition-opacity",
+    loadingPhase !== null && "opacity-60"
+  ]}
   aria-busy={loadingPhase !== null}
 >
   <!--  filter options  -->

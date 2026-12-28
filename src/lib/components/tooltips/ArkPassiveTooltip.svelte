@@ -168,12 +168,12 @@
 </script>
 
 {#snippet renderTree(name: string, tree?: ArkPassiveNode[])}
-  {@const [text, color] = AP[name as APTypes]}
+  {const [text, color] = $derived(AP[name as APTypes])}
   {#if tree && tree.length}
     <div class="text-purple-400">[{text}]</div>
     <div class="flex flex-col">
       {#each tree as node}
-        {@const data = EFTable_ArkPassive[node.id]}
+        {const data = $derived(EFTable_ArkPassive[node.id])}
         {#if data}
           <div class="flex items-center gap-1">
             <div class={color}>T{data[3] + 1} {data[0]}</div>

@@ -431,7 +431,7 @@
   {#if state.entity.entityType === EntityType.ESTHER}
     N/A
   {:else}
-    {@const { knockDown, paralysis, cc, grab } = state.incapacitatedTimeMs}
+    {const { knockDown, paralysis, cc, grab } = $derived(state.incapacitatedTimeMs)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span>Knockdowns: {(knockDown / 1000).toFixed(1)}s</span>
       <span>Paralysis: {(paralysis / 1000).toFixed(1)}s</span>
@@ -568,7 +568,7 @@
   {#if state.entity.entityType === EntityType.ESTHER || state.skillInterrupts.total === 0}
     N/A
   {:else}
-    {@const { paralysis, push, crowdControl, grab, other } = state.skillInterrupts}
+    {const { paralysis, push, crowdControl, grab, other } = $derived(state.skillInterrupts)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span>Paralysis: {paralysis}</span>
       <span>Push: {push}</span>
@@ -609,8 +609,8 @@
   {:else if !state.anyUnbuffedDamage}
     N/A
   {:else}
-    {@const unbuffed = state.entity.damageStats.unbuffedDamage}
-    {@const buffed = state.damageDealt - unbuffed}
+    {const unbuffed = $derived(state.entity.damageStats.unbuffedDamage)}
+    {const buffed = $derived(state.damageDealt - unbuffed)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span>Base: {abbreviateNumber(unbuffed, 2)}</span>
       <span>Buffed: {abbreviateNumber(buffed, 2)}</span>
@@ -636,8 +636,8 @@
   {:else if !state.anyUnbuffedDamage}
     N/A
   {:else}
-    {@const unbuffed = state.unbuffedDps}
-    {@const buffed = state.dps - unbuffed}
+    {const unbuffed = $derived(state.unbuffedDps)}
+    {const buffed = $derived(state.dps - unbuffed)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span>Base: {abbreviateNumber(unbuffed, 2)}</span>
       <span>Buffed: {abbreviateNumber(buffed, 2)}</span>
@@ -652,7 +652,7 @@
   {#if state.hasUdpsContributions}
     {@render percentValue(customRound(state.supportContribPercent))}
   {:else if state.anyUnbuffedDamage}
-    {@const buffed = state.damageDealt - state.entity.damageStats.unbuffedDamage}
+    {const buffed = $derived(state.damageDealt - state.entity.damageStats.unbuffedDamage)}
     {@render percentValue(customRound((buffed / state.damageDealt) * 100))}
   {:else}
     -
@@ -663,7 +663,7 @@
   {#if state.hasUdpsContributions}
     The support contributed {customRound(state.supportContribPercent)}% damage to the party with primary buffs
   {:else if state.anyUnbuffedDamage}
-    {@const buffed = state.damageDealt - state.entity.damageStats.unbuffedDamage}
+    {const buffed = $derived(state.damageDealt - state.entity.damageStats.unbuffedDamage)}
     The support contributed {customRound((buffed / state.damageDealt) * 100)}% of the damage from primary buffs
   {/if}
 {/snippet}
@@ -680,25 +680,21 @@
   {#if state.rdpsContribDamage > 0}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       {#if state.isSupport}
-        <div>
-          The support contributed {customRound(state.rdpsContribPercent)}% damage to the party
-        </div>
-        <div>
-          Given: {abbreviateNumber(state.entity.damageStats.rdpsDamageGiven, 2)}
-        </div>
+        <div>The support contributed {customRound(state.rdpsContribPercent)}% damage to the party</div>
+        <div>Given: {abbreviateNumber(state.entity.damageStats.rdpsDamageGiven, 2)}</div>
       {:else}
         {#if state.damageDealt > 0}
-          {@const dpsContrib =
+          {const dpsContrib = $derived(
             state.entity.damageStats.rdpsDamageReceived -
-            state.entity.damageStats.rdpsDamageReceivedSupport -
-            (state.entity.damageStats.rdpsDamageReceivedNpc ?? 0) -
-            state.darkGrenadeDamageReceived -
-            state.atropineDamageReceived}
+              state.entity.damageStats.rdpsDamageReceivedSupport -
+              (state.entity.damageStats.rdpsDamageReceivedNpc ?? 0) -
+              state.darkGrenadeDamageReceived -
+              state.atropineDamageReceived
+          )}
           {#if state.entity.damageStats.rdpsDamageReceivedSupport > 0}
             <div>
-              Support Contribution: {customRound(
-                (state.entity.damageStats.rdpsDamageReceivedSupport / state.damageDealt) * 100
-              )}%
+              Support Contribution:
+              {customRound((state.entity.damageStats.rdpsDamageReceivedSupport / state.damageDealt) * 100)}%
             </div>
           {/if}
           {#if dpsContrib > 0}
@@ -712,15 +708,12 @@
           {/if}
           {#if (state.entity.damageStats.rdpsDamageReceivedNpc ?? 0) > 0}
             <div>
-              NPC Contribution: {customRound(
-                ((state.entity.damageStats.rdpsDamageReceivedNpc ?? 0) / state.damageDealt) * 100
-              )}%
+              NPC Contribution:
+              {customRound(((state.entity.damageStats.rdpsDamageReceivedNpc ?? 0) / state.damageDealt) * 100)}%
             </div>
           {/if}
         {/if}
-        <div>
-          Received: {abbreviateNumber(state.entity.damageStats.rdpsDamageReceived, 2)}
-        </div>
+        <div>Received: {abbreviateNumber(state.entity.damageStats.rdpsDamageReceived, 2)}</div>
       {/if}
     </div>
   {:else}

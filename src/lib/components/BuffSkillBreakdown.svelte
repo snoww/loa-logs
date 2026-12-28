@@ -46,12 +46,14 @@
     {/if}
     <td
       class="absolute left-0 -z-10 h-7 w-full px-2 py-1"
-      style={getMeterRowFill(entityState, 100) ??
+      style={
+        getMeterRowFill(entityState, 100) ??
         `background-color: ${
           settings.app.general.splitLines
             ? rgbLinearShadeAdjust(entityState.color, -0.2, 0.6)
             : `rgb(from ${entityState.color} r g b / 0.6)`
-        }`}
+        }`
+      }
     ></td>
   </tr>
 {/if}

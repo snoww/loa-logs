@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import Toaster from "#lib/components/Toaster.svelte";
   import { settings } from "#lib/stores.svelte.ts";
   import { setup } from "#lib/utils/setup.ts";
-  import { onMount } from "svelte";
 
   let { children }: { children?: import("svelte").Snippet } = $props();
 

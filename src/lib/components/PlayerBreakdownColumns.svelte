@@ -452,7 +452,12 @@
 {/snippet}
 
 {#snippet adjCritPct(state: SkillState)}
-  {#if state.adjustedCrit && !state.skill.special && !state.skill.isHyperAwakening && !hyperAwakeningIds.has(state.skill.id)}
+  {#if
+    state.adjustedCrit &&
+    !state.skill.special &&
+    !state.skill.isHyperAwakening &&
+    !hyperAwakeningIds.has(state.skill.id)
+  }
     {@render percentValue(state.adjustedCrit)}
   {:else}
     -
@@ -554,12 +559,12 @@
 {/snippet}
 
 {#snippet avgPerHit(state: SkillState)}
-  {@const averagePerHit = state.skill.hits > 0 ? state.skill.totalDamage / state.skill.hits : 0}
+  {const averagePerHit = $derived(state.skill.hits > 0 ? state.skill.totalDamage / state.skill.hits : 0)}
   {@render damageValue(abbreviateNumberSplit(averagePerHit))}
 {/snippet}
 
 {#snippet avgPerHitTooltip(state: SkillState)}
-  {@const averagePerHit = state.skill.hits > 0 ? state.skill.totalDamage / state.skill.hits : 0}
+  {const averagePerHit = $derived(state.skill.hits > 0 ? state.skill.totalDamage / state.skill.hits : 0)}
   {Math.round(averagePerHit).toLocaleString()}
 {/snippet}
 
@@ -607,7 +612,7 @@
   {#if state.skillInterrupts.total === 0}
     N/A
   {:else}
-    {@const { paralysis, push, crowdControl, grab, other } = state.skillInterrupts}
+    {const { paralysis, push, crowdControl, grab, other } = $derived(state.skillInterrupts)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span>Paralysis: {paralysis}</span>
       <span>Push: {push}</span>
@@ -644,7 +649,7 @@
 
 {#snippet cooldownEfficiencyTooltip(state: SkillState)}
   {#if state.cooldownRatio}
-    <span> {state.skill.name} was on cooldown for {state.cooldownRatio}% of the fight</span>
+    <span>{state.skill.name} was on cooldown for {state.cooldownRatio}% of the fight</span>
   {:else}
     <span>N/A</span>
   {/if}
@@ -674,8 +679,8 @@
   {#if state.skill.special}
     N/A
   {:else}
-    {@const unbuffed = state.skillUnbuffedDamage}
-    {@const buffed = state.skill.totalDamage - unbuffed}
+    {const unbuffed = $derived(state.skillUnbuffedDamage)}
+    {const buffed = $derived(state.skill.totalDamage - unbuffed)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span class="text-gray-300">Base: {abbreviateNumber(unbuffed, 2)}</span>
       <span class="text-gray-300">Buffed: {abbreviateNumber(buffed, 2)}</span>
@@ -695,8 +700,8 @@
   {#if state.skill.special}
     N/A
   {:else}
-    {@const unbuffed = state.skillUnbuffedDps}
-    {@const buffed = state.skillDps - unbuffed}
+    {const unbuffed = $derived(state.skillUnbuffedDps)}
+    {const buffed = $derived(state.skillDps - unbuffed)}
     <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
       <span class="text-gray-300">Base: {abbreviateNumber(unbuffed, 2)}</span>
       <span class="text-gray-300">Buffed: {abbreviateNumber(buffed, 2)}</span>
@@ -768,7 +773,7 @@
 {/snippet}
 
 {#snippet ndmgTooltip(state: SkillState)}
-  {@const received = state.skill.rdpsDamageReceived ?? 0}
+  {const received = $derived(state.skill.rdpsDamageReceived ?? 0)}
   <div class="-mx-px flex flex-col space-y-1 py-px text-xs font-normal">
     <span class="text-gray-300">Neutral: {state.skillNdmg.toLocaleString()}</span>
     <span class="text-gray-300">rDPS received: {received.toLocaleString()}</span>

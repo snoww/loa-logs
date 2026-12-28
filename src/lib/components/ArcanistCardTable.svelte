@@ -39,9 +39,7 @@
 {#if cards.length > 0}
   <div class="mt-4 font-medium">Card Draw Distribution</div>
   <div class="mt-1 text-sm">
-    <div>
-      Total Cards Drawn: <span class="font-semibold">{totalDraws.toLocaleString()}</span>
-    </div>
+    <div>Total Cards Drawn: <span class="font-semibold">{totalDraws.toLocaleString()}</span></div>
     <div>
       Draws per min: <span class="font-semibold">{(totalDraws / (duration / 1000 / 60)).toFixed(1)} cards/min</span>
     </div>

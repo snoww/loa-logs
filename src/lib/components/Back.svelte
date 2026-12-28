@@ -8,6 +8,6 @@
 <QuickTooltip tooltip="Back to Overview">
   <button class="-ml-1 flex gap-1 truncate text-neutral-200" onclick={handleRightClick} aria-label="Return to Overview">
     <IconCornerLeftUp />
-    <span> Back </span>
+    <span>Back</span>
   </button>
 </QuickTooltip>

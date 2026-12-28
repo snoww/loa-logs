@@ -59,14 +59,14 @@
               <th class="w-full"></th>
               <th class="w-20 font-normal">Total</th>
               {#each synergies as synergy (synergy)}
-                {@const syns = buffs.groupedShields.get(synergy) || new Map()}
+                {const syns = $derived(buffs.groupedShields.get(synergy) || new Map())}
                 <ShieldHeader shields={syns} />
               {/each}
             </tr>
           </thead>
           <tbody class="relative z-10">
             {#each buffs.shieldParties[i] as player, playerIndex (player.name)}
-              {@const shields = buffs.partyShields.get(partyId)?.get(player.name) ?? []}
+              {const shields = $derived(buffs.partyShields.get(partyId)?.get(player.name) ?? [])}
               <tr class="h-7 px-2 py-1 {settings.app.general.underlineHovered ? 'hover:underline' : ''}">
                 <LogPartyShieldRow
                   {enc}

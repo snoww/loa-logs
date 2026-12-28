@@ -54,13 +54,17 @@
 </script>
 
 {#snippet percent(value: number | null, decimals = 0)}
-  {#if value != null}{!decimals && value > 0 && value < 0.5 ? "<1" : value.toFixed(decimals)}<span
-      class="text-[.82em] opacity-70">%</span
-    >{:else}-{/if}
+  {#if value != null}
+    {!decimals && value > 0 && value < 0.5 ? "<1" : value.toFixed(decimals)}<span class="text-[.82em] opacity-70">
+      %
+    </span>
+  {:else}
+    -
+  {/if}
 {/snippet}
 
 {#snippet compactValue(metric: CompactColumn, value: number | null)}
-  {@const format = headers[metric].format}
+  {const format = $derived(headers[metric].format)}
   {#if value == null || (format === "position" && value < 0.5)}
     <span class="text-meter-faint">-</span>
   {:else if format === "dps"}
@@ -75,7 +79,7 @@
 {/snippet}
 
 {#snippet supportStats(row: Row)}
-  {@const icons = getBuffIcons(row.state.entity.classId)}
+  {const icons = $derived(getBuffIcons(row.state.entity.classId))}
   <span class="col-start-2 -col-end-1 grid grid-cols-4 justify-items-end font-[550] text-meter-support">
     {#each row.buffs as buff, i (i)}
       <span class="w-[calc(2.15em+3ch+3px)]">
@@ -109,10 +113,10 @@
       {/each}
     </div>
     {#each players as row (row.state.entity.name)}
-      {@const player = row.state}
-      {@const entity = player.entity}
-      {@const self = entity.name === enc.localPlayer}
-      {@const esther = entity.entityType === EntityType.ESTHER}
+      {const player = $derived(row.state)}
+      {const entity = $derived(player.entity)}
+      {const self = $derived(entity.name === enc.localPlayer)}
+      {const esther = $derived(entity.entityType === EntityType.ESTHER)}
       <button
         animate:flip={{ duration: 200 }}
         class={[
@@ -139,11 +143,14 @@
                     "text-meter-dead": entity.isDead,
                     "text-meter-accent": self && !entity.isDead
                   }
-                ]}>{esther ? player.name : formatPlayerName(entity, false)}</span
+                ]}
               >
+                {esther ? player.name : formatPlayerName(entity, false)}
+              </span>
               {#if !esther && settings.app.general.showGearScore && entity.gearScore > 0}
-                <span class="pointer-events-auto text-[.875em] text-meter-muted">{normalizeIlvl(entity.gearScore)}</span
-                >
+                <span class="pointer-events-auto text-[.875em] text-meter-muted">
+                  {normalizeIlvl(entity.gearScore)}
+                </span>
               {/if}
             </span>
           </RosterTooltip>
@@ -155,7 +162,7 @@
           {@render supportStats(row)}
         {:else}
           {#each columns as metric (metric)}
-            {@const highlighted = metric === settings.app.meter.compactHighlightColumn}
+            {const highlighted = $derived(metric === settings.app.meter.compactHighlightColumn)}
             <div
               class={[
                 "justify-self-end",
@@ -165,7 +172,7 @@
               ]}
             >
               {#if isSharedColumn(metric)}
-                {@const column = sharedColumns[metric]}
+                {const column = $derived(sharedColumns[metric])}
                 {#if !row.isPlayer || column.available?.(player) === false}
                   <span class="text-meter-faint">-</span>
                 {:else if column.valueTooltip}

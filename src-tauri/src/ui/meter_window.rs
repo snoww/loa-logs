@@ -62,7 +62,7 @@ pub fn show_without_activation(window: &WebviewWindow) -> Result<()> {
             return 1;
         }
         // Forward the original Windows hook code unchanged.
-        w::CallNextHookEx(unsafe { co::WH::from_raw(code) }, wparam, lparam)
+        w::CallNextHookEx(code, wparam, lparam)
     }
 
     struct ActivationGuard {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { createDialog, createRadioGroup, createSlider, melt } from "@melt-ui/svelte";
+  import { createDialog, createRadioGroup, createSlider } from "@melt-ui/svelte";
   import { onMount } from "svelte";
   import { writable } from "svelte/store";
   import { fade } from "svelte/transition";
@@ -17,6 +17,7 @@
   import { maxCompactColumns, minCompactColumns, compactColumns, type CompactColumn } from "#lib/compactColumns.ts";
   import { addToast } from "#lib/components/Toaster.svelte";
   import { settings } from "#lib/stores.svelte.ts";
+  import { melt } from "#lib/utils/melt.ts";
   import { networkSettingsChanged } from "#lib/utils/toasts.ts";
 
   import Header from "../Header.svelte";
@@ -185,7 +186,7 @@
   </button>
 {/snippet}
 {#snippet settingOption(category: string, setting: string, name: string, description?: string, breakdown?: boolean)}
-  {@const appSettings = settings.app as any}
+  {const appSettings = $derived(settings.app as any)}
   <div class="w-fit">
     <label class="flex items-center gap-2">
       {#if !breakdown}
@@ -220,7 +221,7 @@
   </div>
 {/snippet}
 {#snippet multiCritOptions(category: string, breakdown = false)}
-  {@const prefix = breakdown ? "Skill " : ""}
+  {const prefix = $derived(breakdown ? "Skill " : "")}
   {@render settingOption(
     category,
     "multiCritRate",
@@ -471,16 +472,16 @@
               value={$minDuration[0] + "s"}
             />
           </label>
-          <span use:melt={$root} class="relative flex h-[20px] items-center">
+          <span {...$root} {@attach melt(root)} class="relative flex h-[20px] items-center">
             <span class="h-[3px] w-full bg-neutral-700">
-              <span use:melt={$range} class="h-[3px] bg-accent-500/80"></span>
+              <span {...$range} {@attach melt(range)} class="h-[3px] bg-accent-500/80"></span>
             </span>
 
             {#each $ticks as tick}
-              <span use:melt={tick} class="h-[3px] w-[3px] rounded-full bg-neutral-300/50"></span>
+              <span {...tick} {@attach melt(ticks)} class="h-[3px] w-[3px] rounded-full bg-neutral-300/50"></span>
             {/each}
 
-            <span use:melt={$thumbs[0]} class="h-5 w-5 rounded-full bg-white focus:ring-0"></span>
+            <span {...$thumbs[0]} {@attach melt(thumbs)} class="h-5 w-5 rounded-full bg-white focus:ring-0"></span>
           </span>
         </div>
         {@render settingOption(
@@ -765,7 +766,7 @@
                     <option value="">Off</option>
                   {/if}
                   {#each Object.entries(compactOptions) as [value, option] (value)}
-                    {@const visible = columns.includes(value as CompactColumn)}
+                    {const visible = $derived(columns.includes(value as CompactColumn))}
                     <option {value} disabled={columns[index] === "dps" ? !visible : !columns[index] && visible}>
                       {option.label}
                     </option>
@@ -1095,11 +1096,12 @@
         )}
         <div class="flex flex-col gap-2">
           <p>Player Info</p>
-          <div use:melt={$radioRoot} class="flex flex-col gap-2">
+          <div {...$radioRoot} {@attach melt(radioRoot)} class="flex flex-col gap-2">
             {#each infoOptions as option}
               <div class="flex items-center gap-2">
                 <button
-                  use:melt={$item(option.value)}
+                  {...$item(option.value)}
+                  {@attach melt(item)}
                   class="size-5 cursor-default place-items-center rounded-full bg-neutral-600 shadow-sm hover:bg-neutral-600/80"
                   onclick={() => (settings.app.mini.info = option.value)}
                   id={option.value}
@@ -1229,17 +1231,23 @@
 </div>
 
 {#if $exitlagOpen}
-  <div use:melt={$exitlagPortalled}>
-    <div use:melt={$exitlagOverlay} class="fixed inset-0 z-50 bg-black/50" transition:fade={{ duration: 150 }}></div>
+  <div {...$exitlagPortalled} {@attach melt(exitlagPortalled)}>
+    <div
+      {...$exitlagOverlay}
+      {@attach melt(exitlagOverlay)}
+      class="fixed inset-0 z-50 bg-black/50"
+      transition:fade={{ duration: 150 }}
+    ></div>
     <div
       class="fixed top-1/2 left-1/2 z-50 w-[28rem] -translate-x-1/2 -translate-y-1/2 rounded-xl bg-neutral-800/40 p-6 shadow-lg drop-shadow-xl backdrop-blur-xl
       {settings.app.general.accentColor} flex flex-col gap-4 text-white"
-      use:melt={$exitlagContent}
+      {...$exitlagContent}
+      {@attach melt(exitlagContent)}
     >
-      <h2 use:melt={$exitlagTitle} class="text-lg font-semibold">
+      <h2 {...$exitlagTitle} {@attach melt(exitlagTitle)} class="text-lg font-semibold">
         {settings.app.general.exitlagCompat ? "Disable ExitLag Compatibility" : "Enable ExitLag Compatibility"}
       </h2>
-      <p use:melt={$exitlagDescription} class="text-sm text-neutral-300">
+      <p {...$exitlagDescription} {@attach melt(exitlagDescription)} class="text-sm text-neutral-300">
         LOA Logs needs to restart to apply this change. Your game will disconnect back to server select.
       </p>
       <div class="flex justify-end gap-3">

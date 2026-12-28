@@ -16,11 +16,10 @@
   <div class="efficiency-block flex flex-row items-center gap-2 border-neutral-950 p-2">
     <img
       alt=""
-      class="size-10 rounded-sm"
+      class={["size-10 rounded-sm", value === -1 && "grayscale"]}
       src={`https://cdn.ags.lol/icon/${icon}.png`}
-      class:grayscale={value === -1}
     />
-    <div class="flex flex-1 flex-col justify-center gap-2" class:opacity-50={value === -1}>
+    <div class={["flex flex-1 flex-col justify-center gap-2", value === -1 && "opacity-50"]}>
       <div class="flex flex-row justify-between">
         <div class="flex flex-row items-center gap-1 text-sm">
           {name}
@@ -79,15 +78,15 @@
         <span class="text-[#FE9600]">Legendary Raid Captain (15/20)</span>: {(val * (46 * 0.4)).toFixed(1)}% damage
         increase
       </li>
-      <li>
-        <span class="text-[#FA5D00]">Relic Raid Captain</span>: {(val * (48 * 0.4)).toFixed(1)}% damage increase
-      </li>
+      <li><span class="text-[#FA5D00]">Relic Raid Captain</span>: {(val * (48 * 0.4)).toFixed(1)}% damage increase</li>
     </ul>
   </div>
 {/snippet}
 
 {#snippet rcEfficiency()}
-  {@const eff = split.raidCaptainEfficiency!.damageDoneByStat / split.raidCaptainEfficiency!.damageDoneByStatPlusValue}
+  {const eff = $derived(
+    split.raidCaptainEfficiency!.damageDoneByStat / split.raidCaptainEfficiency!.damageDoneByStatPlusValue
+  )}
   {@render efficiencySection(Engrave[254][1], "Raid Captain Efficiency", rcEfficiencyTooltip, eff)}
 {/snippet}
 
@@ -98,9 +97,9 @@
       rate reached the maximum conversion threshold for the entire fight.
     </span>
     {#if val !== -1}
-      <span
-        >At {(val * 100).toFixed(0)}% utilization, the average Evolution Damage bonus depends on the node level.</span
-      >
+      <span>
+        At {(val * 100).toFixed(0)}% utilization, the average Evolution Damage bonus depends on the node level.
+      </span>
       <div><b>Blunt Thorn Lv. 1</b> +{(val * 52.5).toFixed(1)}% evolution-type damage</div>
       <div><b>Blunt Thorn Lv. 2</b> +{(val * 75).toFixed(1)}% evolution-type damage</div>
     {:else}
@@ -144,12 +143,12 @@
 {/snippet}
 
 {#snippet sbEfficiency()}
-  {@const icon = EFTable_ArkPassive[1040200]![1]}
-  {@const v = split.supersonicBreakthroughEfficiency!}
+  {const icon = $derived(EFTable_ArkPassive[1040200]![1])}
+  {const v = $derived(split.supersonicBreakthroughEfficiency!)}
   {#if !v.damageDoneByStatPlusValue}
     {@render efficiencySection(icon, "Supersonic Breakthrough Utilization", sbEfficiencyTooltip, -1)}
   {:else}
-    {@const eff = v.damageDoneByStat / v.damageDoneByStatPlusValue}
+    {const eff = $derived(v.damageDoneByStat / v.damageDoneByStatPlusValue)}
     {@render efficiencySection(icon, "Supersonic Breakthrough Utilization", sbEfficiencyTooltip, eff)}
   {/if}
 {/snippet}
@@ -190,12 +189,12 @@
 {/snippet}
 
 {#snippet ssEfficiency()}
-  {@const icon = EFTable_ArkPassive[1040400]![1]}
-  {@const v = split.standingStrikerEfficiency!}
+  {const icon = $derived(EFTable_ArkPassive[1040400]![1])}
+  {const v = $derived(split.standingStrikerEfficiency!)}
   {#if !v.damageDoneByStatPlusValue}
     {@render efficiencySection(icon, "Standing Striker Utilization", ssEfficiencyTooltip, -1)}
   {:else}
-    {@const eff = v.damageDoneByStat / v.damageDoneByStatPlusValue}
+    {const eff = $derived(v.damageDoneByStat / v.damageDoneByStatPlusValue)}
     {@render efficiencySection(icon, "Standing Striker Utilization", ssEfficiencyTooltip, eff)}
   {/if}
 {/snippet}
@@ -208,7 +207,9 @@
   <div class="grid h-full auto-rows-fr">
     {@render rcEfficiency()}
     {#if thorn}
-      {@const eff = thorn.damageDoneByStatPlusValue ? thorn.damageDoneByStat / thorn.damageDoneByStatPlusValue : -1}
+      {const eff = $derived(
+        thorn.damageDoneByStatPlusValue ? thorn.damageDoneByStat / thorn.damageDoneByStatPlusValue : -1
+      )}
       {@render efficiencySection(EFTable_ArkPassive[1040100]![1], "Blunt Thorn Utilization", btEfficiencyTooltip, eff)}
     {/if}
     {@render sbEfficiency()}

@@ -209,8 +209,10 @@
     <!-- Content and tabs -->
     <div class="flex flex-col gap-2 py-2">
       <div
-        class="mx-2 flex w-full max-w-fit flex-row gap-1 overflow-x-auto rounded-lg bg-neutral-700"
-        class:hidden={screenshot.state}
+        class={[
+          "mx-2 flex w-full max-w-fit flex-row gap-1 overflow-x-auto rounded-lg bg-neutral-700",
+          screenshot.state && "hidden"
+        ]}
       >
         {@render logTab(MeterTab.DAMAGE, "Damage")}
         {@render logTab(MeterTab.PARTY_BUFFS, "Party Buffs")}
@@ -265,7 +267,7 @@
 
   <!-- RDPS sections -->
   {#if player && player.entityType === EntityType.PLAYER && encounter.encounterDamageStats.misc!.contributionSplits}
-    {@const playerBreakdown = enc.contributionSplitByName.get(player.name)!}
+    {const playerBreakdown = $derived(enc.contributionSplitByName.get(player.name)!)}
 
     {#if hasStatSources(playerBreakdown)}
       <LogRDPSBreakdown {player} {enc} />
@@ -278,7 +280,7 @@
     {/if}
 
     {#if "additionalDamage1percentDamage" in playerBreakdown}
-      {@const beforeMulticrit = encounter.fightStart < Date.parse("2026-12-16T10:00:00Z")}
+      {const beforeMulticrit = $derived(encounter.fightStart < Date.parse("2026-12-16T10:00:00Z"))}
       <div class="mt-4 grid grid-cols-2 gap-4 {playerBreakdown.npcWindows ? '2xl:grid-cols-3' : ''}">
         <LogRDPSConversionUtilization split={playerBreakdown} {beforeMulticrit} />
         <LogRDPSStatUpgrades split={playerBreakdown} {player} {beforeMulticrit} />

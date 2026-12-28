@@ -100,11 +100,11 @@
   {:else if part[0] === FormattedStringPartType.Error}
     {@render errorNode(part[1])}
   {:else if part[0] === FormattedStringPartType.VariableReference}
-    {@const varName = part[1]}
+    {const varName = $derived(part[1])}
     {#if varName in boundVars}
-      {@const [selectorVarName, values] = boundVars[varName]}
+      {const [selectorVarName, values] = $derived(boundVars[varName])}
       {#if selectorVarName in vars}
-        {@const index = parseInt(vars[selectorVarName], 10)}
+        {const index = $derived(parseInt(vars[selectorVarName], 10))}
         {#if index in values}
           <span>{values[index]}</span>
         {:else}
@@ -125,11 +125,11 @@
   {:else if part[0] === FormattedStringPartType.Image}
     <img src={part[1]["src"]} alt={part[1]["alt"]} class={imageClass} />
   {:else if part[0] === FormattedStringPartType.StatName}
-    {@const [statName, isPercentage] = statType[part[1]] ?? ["Unknown Stat", false]}
+    {const [statName, isPercentage] = $derived(statType[part[1]] ?? ["Unknown Stat", false])}
     <span>{statName}{isPercentage ? " %" : ""}</span>
   {:else if part[0] === FormattedStringPartType.Formula}
-    {@const val = evalFormula(part[1])}
-    {@const norm = (v: number) => Math.abs(v).toFixed(part[2])}
+    {const val = $derived(evalFormula(part[1]))}
+    {const norm = (v: number) => Math.abs(v).toFixed(part[2])}
     {#if typeof val === "number"}
       <!-- Math.abs is needed to avoid double minus signs, looks like lost ark does it like this too (???) -->
       <span>{norm(val)}</span>

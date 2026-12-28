@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
+
   import { chartable, defaultOptions, type EChartsOptions } from "#lib/charts.ts";
   import Card from "#lib/components/Card.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
@@ -210,12 +212,12 @@
   </div>
   <div class="flex flex-col gap-2 divide-y divide-neutral-950">
     <div class="flex w-full items-center justify-center py-3">
-      <div class="h-[370px] w-full" use:chartable={contributionPieOptions}></div>
+      <div class="h-[370px] w-full" {@attach fromAction(chartable, () => contributionPieOptions)}></div>
     </div>
     <div class="grid grid-cols-4 gap-4 px-4 py-2">
       {#each contributionGroups as group}
-        {@const desc = statDataDescriptors[group.name]}
-        {@const pct = (group.total / player.damageStats.damageDealt) * 100}
+        {const desc = $derived(statDataDescriptors[group.name])}
+        {const pct = $derived((group.total / player.damageStats.damageDealt) * 100)}
         <div class="flex flex-col gap-1">
           <div class="flex flex-row justify-between gap-2">
             <div class="flex min-w-0 flex-row items-center gap-1 text-sm font-semibold">

@@ -1,4 +1,3 @@
-import { preprocessMeltUI, sequence } from "@melt-ui/pp";
 import adapter from "@sveltejs/adapter-static";
 import { sveltekit } from "@sveltejs/kit/vite";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
@@ -12,7 +11,7 @@ export default defineConfig({
     devtoolsJson(),
     tailwindcss(),
     sveltekit({
-      preprocess: sequence([vitePreprocess(), preprocessMeltUI({ svelteConfigPath: false })]),
+      preprocess: vitePreprocess(),
       adapter: adapter({ fallback: "index.html" }),
       version: { pollInterval: 0 }
     }),

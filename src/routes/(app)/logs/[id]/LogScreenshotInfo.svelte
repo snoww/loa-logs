@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { getVersion } from "@tauri-apps/api/app";
+
   import BossOnlyDamage from "#lib/components/BossOnlyDamage.svelte";
   import { difficultyColor, middot } from "#lib/components/Snippets.svelte";
   import { raidGates } from "#lib/constants/encounters.ts";
@@ -11,7 +13,6 @@
     getBossHpBars,
     timestampToMinutesAndSeconds
   } from "#lib/utils.ts";
-  import { getVersion } from "@tauri-apps/api/app";
 
   let { encounter }: { encounter: Encounter } = $props();
 
@@ -31,7 +32,7 @@
   );
 </script>
 
-<div class="flex flex-col gap-1 px-4 tracking-tight" class:hidden={!screenshot.state}>
+<div class={["flex flex-col gap-1 px-4 tracking-tight", !screenshot.state && "hidden"]}>
   <div class="flex items-center justify-between gap-1">
     <div class="flex min-w-0 items-center gap-1">
       {#if encounter.cleared}
@@ -47,9 +48,7 @@
         <p class="shrink-0">[{@render difficultyColor(encounter.difficulty)}]</p>
       {/if}
       {#if !settings.app.general.showGate && raidGate}
-        <p class="shrink-0 text-sky-200">
-          [{raidGate}]
-        </p>
+        <p class="shrink-0 text-sky-200">[{raidGate}]</p>
       {/if}
       <p class="min-w-0 truncate font-semibold" title={encounter.currentBossName || "No Boss"}>
         {encounter.currentBossName || "No Boss"}
@@ -64,9 +63,7 @@
         <p>LOA Logs</p>
       {/if}
       {#await getVersion() then version}
-        <p>
-          v{version}
-        </p>
+        <p>v{version}</p>
       {/await}
     </div>
   </div>
@@ -77,9 +74,7 @@
         {timestampToMinutesAndSeconds(encounter.duration)}
       </div>
       {#if intermissionDuration}
-        <div class="-ml-0.5 text-xs">
-          +{timestampToMinutesAndSeconds(intermissionDuration)}
-        </div>
+        <div class="-ml-0.5 text-xs">+{timestampToMinutesAndSeconds(intermissionDuration)}</div>
       {/if}
     </div>
 

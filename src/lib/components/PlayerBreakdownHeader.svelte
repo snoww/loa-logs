@@ -52,14 +52,16 @@
 {/if}
 {#each columns as columnDef (columnDef.headerText)}
   {#if columnDef.show(entityState)}
-    {@const active = isActiveSort(columnDef)}
+    {const active = $derived(isActiveSort(columnDef))}
     <th
       class="font-normal {compact ? 'w-[4.6em]' : (columnDef.width ?? 'w-12')} {isToggleable(columnDef)
         ? 'cursor-pointer underline underline-offset-2'
         : ''} {compact && active ? 'text-meter-accent' : ''}"
-      style={active && (!compact || settings.app.meter.showClassColors)
-        ? `background-color: rgb(from ${entityState.color} r g b / 0.10)`
-        : ""}
+      style={
+        active && (!compact || settings.app.meter.showClassColors)
+          ? `background-color: rgb(from ${entityState.color} r g b / 0.10)`
+          : ""
+      }
       onclick={() => handleClick(columnDef)}
     >
       <QuickTooltip tooltip={columnDef.headerTooltip}>{columnDef.headerText}</QuickTooltip>

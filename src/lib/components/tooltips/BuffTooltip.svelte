@@ -22,9 +22,7 @@
   <div class="flex flex-col gap-0.5 py-1 text-sm font-normal">
     {#if buff.source.skill}
       <div class="flex">
-        <div>
-          {classesMap[buff.source.skill.classId]}:
-        </div>
+        <div>{classesMap[buff.source.skill.classId]}:</div>
         <img src={getSkillIcon(buff.source.skill.icon)} alt={buff.source.skill.name} class="mx-1 size-5 shrink-0" />
         <div>{buff.source.skill.name}</div>
       </div>

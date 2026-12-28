@@ -98,7 +98,7 @@
 </script>
 
 {#snippet settingOption(setting: string, name: string, description: string)}
-  {@const syncSettings = settings.sync as any}
+  {const syncSettings = $derived(settings.sync as any)}
   <div class="w-fit">
     <label class="flex items-center gap-2">
       <input
@@ -147,11 +147,8 @@
       All uploaded logs have names <span class="text-accent-500">hidden</span> by default.
     </p>
     <p class="text-sm text-neutral-300">
-      Visibility settings are character specific and can be changed once you link your roster on <a
-        href="{LOA_BIBLE_URL}/me/rosters"
-        target="_blank"
-        class="text-accent-500 underline">lostark.bible</a
-      >
+      Visibility settings are character specific and can be changed once you link your roster on
+      <a href="{LOA_BIBLE_URL}/me/rosters" target="_blank" class="text-accent-500 underline">lostark.bible</a>
     </p>
   </div>
   {@render settingOption(

@@ -56,30 +56,39 @@
   {/if}
 {/snippet}
 
-{#if enc.curSettings.splitPartyBuffs && enc.parties.length > 1 && buffs.partyGroupedSynergies.size > 1 && enc.parties.length === buffs.partyGroupedSynergies.size && tab === MeterTab.PARTY_BUFFS && !focusedPlayer}
-  <div class="flex flex-col {enc.live ? '' : 'gap-2'}" class:min-w-min={compact}>
+{#if
+  enc.curSettings.splitPartyBuffs &&
+  enc.parties.length > 1 &&
+  buffs.partyGroupedSynergies.size > 1 &&
+  enc.parties.length === buffs.partyGroupedSynergies.size &&
+  tab === MeterTab.PARTY_BUFFS &&
+  !focusedPlayer
+}
+  <div class={["flex flex-col", !enc.live && "gap-2", compact && "min-w-min"]}>
     {#each buffs.partyGroupedSynergies as [partyId, synergies], i (partyId)}
       {#if enc.parties[i] && enc.parties[i].length > 0}
         <table
-          class:compact-table={compact}
-          class="isolate w-full table-fixed {enc.live &&
-          settings.app.meter.pinSelfParty &&
-          buffs.enc.parties[i].some((player) => player.name === enc.localPlayer)
-            ? 'order-first'
-            : ''}"
+          class={[
+            "isolate w-full table-fixed",
+            enc.live &&
+              settings.app.meter.pinSelfParty &&
+              buffs.enc.parties[i].some((player) => player.name === enc.localPlayer) &&
+              "order-first",
+            compact && "compact-table"
+          ]}
         >
           <thead class="z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
             <tr class="bg-neutral-900">
               {@render label(`Party ${+partyId + 1}`)}
               {#each [...synergies] as synergy (synergy)}
-                {@const syns = buffs.groupedSynergies.get(synergy) || new Map()}
+                {const syns = $derived(buffs.groupedSynergies.get(synergy) || new Map())}
                 <BuffHeader buffs={syns} {compact} />
               {/each}
             </tr>
           </thead>
           <tbody class="relative z-10">
             {#each enc.parties[i] as player, playerIndex (player.name)}
-              {@const playerBuffs = buffs.partyBuffs.get(partyId)?.get(player.name) ?? []}
+              {const playerBuffs = $derived(buffs.partyBuffs.get(partyId)?.get(player.name) ?? [])}
               <tr
                 animate:flip={{ duration: 200 }}
                 class="h-7 px-2 py-1 {settings.app.general.underlineHovered ? 'hover:underline' : ''}"
@@ -94,7 +103,7 @@
     {/each}
   </div>
 {:else}
-  <table class="isolate w-full table-fixed" class:compact-table={compact}>
+  <table class={["isolate w-full table-fixed", compact && "compact-table"]}>
     <thead class="relative z-40 h-6 {enc.live ? 'sticky top-0 backdrop-blur-lg' : ''}">
       <tr class="bg-neutral-900">
         {@render label()}

@@ -52,7 +52,7 @@
       </th>
     </tr>
   </thead>
-  <tbody oncontextmenu={handleRightClick} class="relative z-10" class:text-neutral-200={!compact}>
+  <tbody oncontextmenu={handleRightClick} class={["relative z-10", !compact && "text-neutral-200"]}>
     {#if boss}
       {#each entityState.skills as skill, i (skill.id)}
         <tr

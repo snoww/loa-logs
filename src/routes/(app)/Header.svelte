@@ -1,16 +1,18 @@
 <script lang="ts">
   import { page } from "$app/state";
+  import { createDialog } from "@melt-ui/svelte";
+  import { getVersion } from "@tauri-apps/api/app";
+  import { onMount, type Snippet } from "svelte";
+  import { fade, fly } from "svelte/transition";
+
   import { checkLoaRunning, startLoaProcess } from "#lib/api.ts";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { addToast } from "#lib/components/Toaster.svelte";
   import { IconArrowUp, IconDiscord, IconExternalLink, IconMenu, IconRefresh, IconX } from "#lib/icons.ts";
   import { settings, updateInfo } from "#lib/stores.svelte.ts";
   import { checkForUpdate } from "#lib/utils.ts";
+  import { melt } from "#lib/utils/melt.ts";
   import { noUpdateAvailable } from "#lib/utils/toasts.ts";
-  import { createDialog, melt } from "@melt-ui/svelte";
-  import { getVersion } from "@tauri-apps/api/app";
-  import { onMount, type Snippet } from "svelte";
-  import { fade, fly } from "svelte/transition";
 
   const { title, children }: { title: string; children?: Snippet } = $props();
 
@@ -49,7 +51,7 @@
 >
   <div class="mx-auto flex max-w-[180rem] items-center justify-between">
     <div class="flex items-center gap-4">
-      <button use:melt={$trigger}>
+      <button {...$trigger} {@attach melt(trigger)}>
         <IconMenu class="size-7 hover:opacity-60" />
       </button>
       <div class="text-xl font-medium">{title}</div>
@@ -63,18 +65,23 @@
 {#snippet route(name: string, path: string)}
   <a
     href={path}
-    class="rounded-md px-3 py-1 text-base hover:text-accent-500"
-    class:bg-neutral-800={pathname.startsWith(path)}
+    class={["rounded-md px-3 py-1 text-base hover:text-accent-500", { "bg-neutral-800": pathname.startsWith(path) }]}
   >
     {name}
   </a>
 {/snippet}
 
 {#if $open}
-  <div use:melt={$portalled} class="text-white select-none {settings.app.general.accentColor}">
-    <div use:melt={$overlay} class="fixed inset-0 z-30 bg-neutral-950/50" transition:fade={{ duration: 100 }}></div>
+  <div {...$portalled} {@attach melt(portalled)} class="text-white select-none {settings.app.general.accentColor}">
     <div
-      use:melt={$content}
+      {...$overlay}
+      {@attach melt(overlay)}
+      class="fixed inset-0 z-30 bg-neutral-950/50"
+      transition:fade={{ duration: 100 }}
+    ></div>
+    <div
+      {...$content}
+      {@attach melt(content)}
       class="fixed top-0 left-0 z-30 flex h-screen min-w-[15rem] flex-col bg-neutral-900 shadow-md"
       transition:fly={{ x: -240, duration: 100 }}
     >
@@ -85,7 +92,7 @@
             <span class="text-base font-normal text-accent-500">Beta</span>
           {/if}
         </p>
-        <button use:melt={$close} class="ml-auto px-3 hover:opacity-60">
+        <button {...$close} {@attach melt(close)} class="ml-auto px-3 hover:opacity-60">
           <IconX class="size-7" />
         </button>
       </div>
@@ -144,9 +151,7 @@
       </div>
       <!-- todo version check -->
       {#if version}
-        <div class="absolute bottom-0 mx-4 my-2 p-1 text-sm">
-          version {version}
-        </div>
+        <div class="absolute bottom-0 mx-4 my-2 p-1 text-sm">version {version}</div>
       {/if}
       {#if !updateInfo.available}
         <button

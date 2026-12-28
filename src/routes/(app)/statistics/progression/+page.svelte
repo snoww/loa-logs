@@ -1,5 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { onMount } from "svelte";
+
   import { getRaidProgressionRange, getRaidProgressionStatistics } from "#lib/api.ts";
   import DateRangePicker from "#lib/components/DateRangePicker.svelte";
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
@@ -8,7 +10,6 @@
   import { IconArrowUp, IconChevronDown, IconRotateCcw } from "#lib/icons.ts";
   import type { RaidProgressionPlayer, RaidProgressionPull, RaidProgressionStatistics } from "#lib/types.ts";
   import { getClassIcon } from "#lib/utils.ts";
-  import { onMount } from "svelte";
 
   import {
     dateToEndTime,
@@ -101,14 +102,12 @@
     .reverse()
     .map(([raid, gates]) => ({
       raid,
-      gates: Object.entries(gates).map(
-        ([gate, bosses]): GateOption => ({
-          id: `${raid}:${gate}`,
-          raid,
-          gate,
-          bosses
-        })
-      )
+      gates: Object.entries(gates).map(([gate, bosses]): GateOption => ({
+        id: `${raid}:${gate}`,
+        raid,
+        gate,
+        bosses
+      }))
     }));
   const gateOptions = gateOptionGroups.flatMap((group) => group.gates);
   const defaultGateId = gateOptions[0]?.id ?? "";
@@ -591,8 +590,10 @@
 {/snippet}
 
 <div
-  class="mx-auto flex w-full max-w-[180rem] flex-col gap-3 px-6 pt-3 pb-8 transition-opacity"
-  class:opacity-60={loading}
+  class={[
+    "mx-auto flex w-full max-w-[180rem] flex-col gap-3 px-6 pt-3 pb-8 transition-opacity",
+    loading && "opacity-60"
+  ]}
   aria-busy={loading || rangeLoading}
 >
   <!-- filter options, defaults to first clear of selected raid at any difficulty -->
@@ -699,7 +700,7 @@
           <div class="mt-3 overflow-x-auto pb-1">
             <div class="flex min-w-max gap-2">
               {#each progressionGroups as group, index (group.key)}
-                {@const selected = selectedGroupKeys.includes(group.key)}
+                {const selected = $derived(selectedGroupKeys.includes(group.key))}
                 <button
                   type="button"
                   class={`min-w-80 shrink-0 rounded-md border p-3 text-left transition-colors disabled:cursor-default disabled:opacity-60 ${
@@ -747,7 +748,8 @@
         <div class="text-xs text-neutral-400">Pulls</div>
         <div class="text-2xl font-semibold">{statistics.summary.attempts}</div>
         <div class="text-xs text-neutral-500">
-          {statistics.summary.clears} clear{statistics.summary.clears === 1 ? "" : "s"}, {statistics.summary.wipes} wipes
+          {statistics.summary.clears} clear{statistics.summary.clears === 1 ? "" : "s"},
+          {statistics.summary.wipes} wipes
         </div>
       </div>
 

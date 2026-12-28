@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { createDialog } from "@melt-ui/svelte";
+  import { fade } from "svelte/transition";
+
   import { deleteEncounters, getDbInfo, openDbPath, optimizeDatabase, writeLog } from "#lib/api.ts";
   import DatePicker from "#lib/components/DatePicker.svelte";
   import { settings } from "#lib/stores.svelte.ts";
   import type { EncounterDbInfo } from "#lib/types.ts";
-  import { createDialog, melt } from "@melt-ui/svelte";
-  import { fade } from "svelte/transition";
+  import { melt } from "#lib/utils/melt.ts";
 
   const {
     elements: { trigger, portalled, overlay, content, title, description, close },
@@ -106,7 +108,8 @@
           ? 'bg-neutral-700 text-neutral-300'
           : 'bg-accent-600/80 hover:bg-accent-600/70'}"
         disabled={optimized || actionInProgress}
-        use:melt={$trigger}
+        {...$trigger}
+        {@attach melt(trigger)}
         onclick={() => {
           openConfirmation(
             "Optimize Database",
@@ -158,7 +161,8 @@
         <button
           class="shrink-0 rounded-md bg-red-800 px-3 py-1.5 hover:bg-red-800/80 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={!cutoffDate || actionInProgress || encounterDbInfo.totalEncounters === 0}
-          use:melt={$trigger}
+          {...$trigger}
+          {@attach melt(trigger)}
           onclick={() => {
             const before = new Date(`${cutoffDate}T00:00:00`).getTime();
             const formattedDate = new Date(`${cutoffDate}T00:00:00`).toLocaleDateString();
@@ -193,7 +197,8 @@
         <button
           class="shrink-0 rounded-md bg-red-800 px-3 py-1.5 hover:bg-red-800/80 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={shortEncounterCount <= 0 || actionInProgress}
-          use:melt={$trigger}
+          {...$trigger}
+          {@attach melt(trigger)}
           onclick={() => {
             openConfirmation(
               "Delete Short Encounters",
@@ -220,7 +225,8 @@
         <button
           class="shrink-0 rounded-md bg-red-800 px-3 py-1.5 hover:bg-red-800/80 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={actionInProgress || encounterDbInfo.totalEncounters === 0}
-          use:melt={$trigger}
+          {...$trigger}
+          {@attach melt(trigger)}
           onclick={() => {
             openConfirmation(
               "Delete Uncleared Encounters",
@@ -243,7 +249,8 @@
         <button
           class="shrink-0 rounded-md bg-red-700 px-3 py-1.5 hover:bg-red-700/80 disabled:cursor-not-allowed disabled:opacity-50"
           disabled={actionInProgress || encounterDbInfo.totalEncounters === 0}
-          use:melt={$trigger}
+          {...$trigger}
+          {@attach melt(trigger)}
           onclick={() => {
             openConfirmation(
               "Delete All Encounters",
@@ -261,18 +268,25 @@
 </div>
 
 {#if $open}
-  <div use:melt={$portalled}>
-    <div use:melt={$overlay} class="fixed inset-0 z-50 bg-black/50" transition:fade={{ duration: 150 }}></div>
+  <div {...$portalled} {@attach melt(portalled)}>
+    <div
+      {...$overlay}
+      {@attach melt(overlay)}
+      class="fixed inset-0 z-50 bg-black/50"
+      transition:fade={{ duration: 150 }}
+    ></div>
     <div
       class="fixed top-1/2 left-1/2 z-50 flex max-h-[85vh] w-[90vw] max-w-[450px] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-xl bg-neutral-800 p-5 text-white shadow-lg {settings
         .app.general.accentColor}"
-      use:melt={$content}
+      {...$content}
+      {@attach melt(content)}
     >
-      <h2 use:melt={$title} class="font-semibold">{dialogInfo.title}</h2>
-      <p use:melt={$description} class="text-sm text-neutral-300">{dialogInfo.message}</p>
+      <h2 {...$title} {@attach melt(title)} class="font-semibold">{dialogInfo.title}</h2>
+      <p {...$description} {@attach melt(description)} class="text-sm text-neutral-300">{dialogInfo.message}</p>
       <div class="flex justify-end gap-3 pt-2">
         <button
-          use:melt={$close}
+          {...$close}
+          {@attach melt(close)}
           disabled={actionInProgress}
           class="rounded-md bg-neutral-700 px-3 py-1.5 hover:bg-neutral-600 disabled:opacity-50"
         >

@@ -40,7 +40,7 @@
   {#snippet pbTooltip()}
     <span class="flex min-w-55 flex-col leading-[1.55] tracking-tighter tabular-nums">
       {#if comparison.kind === "dps"}
-        {@const match = comparison.match}
+        {const match = $derived(comparison.match)}
         <span>
           <span class="text-neutral-400">{comparison.metric}</span>
           {abbreviateNumber(comparison.liveDps)}

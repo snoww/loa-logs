@@ -1,10 +1,12 @@
 <script lang="ts">
-  import { IconCalendar, IconChevronLeft, IconChevronRight, IconX } from "#lib/icons.ts";
   import { CalendarDate, type DateValue } from "@internationalized/date";
-  import { createDatePicker, melt } from "@melt-ui/svelte";
+  import { createDatePicker } from "@melt-ui/svelte";
   import { onDestroy, untrack } from "svelte";
   import { get, writable } from "svelte/store";
   import { fade } from "svelte/transition";
+
+  import { IconCalendar, IconChevronLeft, IconChevronRight, IconX } from "#lib/icons.ts";
+  import { melt } from "#lib/utils/melt.ts";
 
   type Props = {
     date: string;
@@ -88,9 +90,14 @@
 </script>
 
 <div class="relative w-fit">
-  <div use:melt={$field} class="flex h-9 items-center rounded-md border border-neutral-700 bg-neutral-800">
+  <div
+    {...$field}
+    {@attach melt(field)}
+    class="flex h-9 items-center rounded-md border border-neutral-700 bg-neutral-800"
+  >
     <button
-      use:melt={$trigger}
+      {...$trigger}
+      {@attach melt(trigger)}
       type="button"
       class="flex h-full items-center gap-2 px-2 text-left text-sm whitespace-nowrap text-neutral-200 outline-none hover:bg-neutral-700/50 focus-visible:ring-1 focus-visible:ring-accent-500"
       aria-label={label}
@@ -113,24 +120,27 @@
 
   {#if $open}
     <div
-      use:melt={$content}
+      {...$content}
+      {@attach melt(content)}
       transition:fade={{ duration: 100 }}
       class="z-50 mt-1 w-[18rem] rounded-md border border-neutral-700 bg-neutral-800 p-3 text-neutral-100 shadow-xl"
     >
-      <div use:melt={$calendar} class="flex flex-col gap-3">
+      <div {...$calendar} {@attach melt(calendar)} class="flex flex-col gap-3">
         <div class="flex items-center justify-between">
           <button
-            use:melt={$prevButton}
+            {...$prevButton}
+            {@attach melt(prevButton)}
             type="button"
             class="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-700 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
           >
             <IconChevronLeft class="size-4" />
           </button>
 
-          <div use:melt={$heading} class="text-sm font-medium text-neutral-100">{$headingValue}</div>
+          <div {...$heading} {@attach melt(heading)} class="text-sm font-medium text-neutral-100">{$headingValue}</div>
 
           <button
-            use:melt={$nextButton}
+            {...$nextButton}
+            {@attach melt(nextButton)}
             type="button"
             class="grid size-8 place-items-center rounded-md text-neutral-300 hover:bg-neutral-700 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent"
           >
@@ -139,7 +149,7 @@
         </div>
 
         {#each $months as month (month.value.toString())}
-          <table use:melt={$grid} class="w-full table-fixed border-collapse">
+          <table {...$grid} {@attach melt(grid)} class="w-full table-fixed border-collapse">
             <thead aria-hidden="true">
               <tr>
                 {#each $weekdays as weekday, index (`${weekday}-${index}`)}
@@ -153,7 +163,8 @@
                   {#each week as day (day.toString())}
                     <td role="gridcell" aria-disabled={isDateAfterMax(day) || undefined} class="p-0.5 text-center">
                       <div
-                        use:melt={$cell(day, month.value)}
+                        {...$cell(day, month.value)}
+                        {@attach melt(cell)}
                         aria-disabled={isDateAfterMax(day) || undefined}
                         data-disabled={isDateAfterMax(day) ? "" : undefined}
                         class={dayClasses(day, month.value)}

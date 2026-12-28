@@ -1,10 +1,11 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   import QuickTooltip from "#lib/components/QuickTooltip.svelte";
   import { middot } from "#lib/components/Snippets.svelte";
   import type { EncounterState } from "#lib/encounter.svelte.js";
   import { screenshot, settings } from "#lib/stores.svelte.js";
   import { abbreviateNumber, timestampToMinutesAndSeconds } from "#lib/utils.ts";
-  import { onMount } from "svelte";
 
   let { enc }: { enc: EncounterState } = $props();
 
@@ -20,7 +21,7 @@
   );
 </script>
 
-<div class="bg-black/10 px-3 py-2 text-sm" class:hidden={screenshot.state} id="header">
+<div class={["bg-black/10 px-3 py-2 text-sm", screenshot.state && "hidden"]} id="header">
   <div class="flex flex-row gap-1">
     <div class="flex items-baseline gap-1 text-neutral-300">
       <div>Duration:</div>
@@ -29,9 +30,7 @@
       </div>
       {#if intermissionDuration}
         <QuickTooltip tooltip="Time spent in Intermission (DPS excludes intermission time)">
-          <div class="-ml-0.5 text-xs">
-            +{timestampToMinutesAndSeconds(intermissionDuration)}
-          </div>
+          <div class="-ml-0.5 text-xs">+{timestampToMinutesAndSeconds(intermissionDuration)}</div>
         </QuickTooltip>
       {/if}
     </div>

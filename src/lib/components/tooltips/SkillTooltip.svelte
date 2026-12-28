@@ -49,7 +49,7 @@
 
 {#snippet tripodRow(col: number, index: number, level?: number)}
   {#if index > 0}
-    {@const opts = col < 3 ? [1, 2, 3] : [1, 2]}
+    {const opts = $derived(col < 3 ? [1, 2, 3] : [1, 2])}
     <div class="flex justify-center gap-1 py-0.5">
       {#each opts as i}
         {#if i === index}

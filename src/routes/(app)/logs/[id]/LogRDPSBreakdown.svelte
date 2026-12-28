@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { fromAction } from "svelte/attachments";
+
   import { chartable, type EChartsOptions } from "#lib/charts.ts";
   import Card from "#lib/components/Card.svelte";
   import GameMessage from "#lib/components/GameMessage.svelte";
@@ -527,7 +529,7 @@
 </script>
 
 {#snippet playerClassOrBoss(name: string, clazz: string)}
-  {@const playerEntity = enc.encounter!.entities[name]}
+  {const playerEntity = $derived(enc.encounter!.entities[name])}
   {#if !playerEntity}
     <img src="/images/skills/unknown.png" alt="Unknown Entity" class={clazz} />
   {:else if playerEntity.entityType === EntityType.ATROPINE}
@@ -554,7 +556,7 @@
         <div class="text-sm font-semibold">{statSourceName(subgroup.source)}</div>
       {/if}
       {#if subgroup.source[0] === StatSourceType.Composite}
-        {@const converter = subgroup.source[1]}
+        {const converter = $derived(subgroup.source[1])}
         <QuickTooltip>
           {#snippet tooltip()}
             <div class="flex items-center gap-1">
@@ -612,7 +614,7 @@
       {/if}
     </div>
     {#each group.buckets as bucket}
-      {@const desc = statDataDescriptors[bucket.name]}
+      {const desc = $derived(statDataDescriptors[bucket.name])}
       <div class="tree-item flex flex-row items-center gap-1">
         <span class="text-xs">{typeof desc.title === "string" ? desc.title : desc.title(player.spec!)}</span>
         <QuickTooltip tooltip={bucket.amount.toLocaleString()} class="flex items-center">
@@ -647,8 +649,8 @@
 {/snippet}
 
 {#snippet sourceBuffTooltip(buffId: number)}
-  {@const buff = EFTable_SkillBuff[buffId]}
-  {@const origins = dedupeOriginsBasedOnName(getSkillBuffOrigin(buffId))}
+  {const buff = $derived(EFTable_SkillBuff[buffId])}
+  {const origins = $derived(dedupeOriginsBasedOnName(getSkillBuffOrigin(buffId)))}
   <div class="flex w-[300px] flex-col gap-2 text-left">
     <div class="flex flex-col gap-1">
       <div class="flex flex-row items-center gap-2">
@@ -703,14 +705,14 @@
 
   <div class="flex flex-col gap-2 divide-y divide-neutral-950">
     <div class="flex w-full items-center justify-center py-3">
-      <div class="h-[400px] w-full" use:chartable={contributionPieOptions}></div>
+      <div class="h-[400px] w-full" {@attach fromAction(chartable, () => contributionPieOptions)}></div>
     </div>
 
     {#if !breakdownByOrigin}
       <div class="grid grid-cols-4 gap-4 px-4 py-2">
         {#each contributionBuckets as group}
-          {@const desc = statDataDescriptors[group.name]}
-          {@const pct = (group.total / player.damageStats.damageDealt) * 100}
+          {const desc = $derived(statDataDescriptors[group.name])}
+          {const pct = $derived((group.total / player.damageStats.damageDealt) * 100)}
           <div class="flex flex-col gap-1">
             <div class="flex flex-row justify-between gap-2">
               <div class="flex min-w-0 flex-row items-center gap-1 text-sm font-semibold">
@@ -737,8 +739,8 @@
     {:else}
       <div class="grid grid-cols-4 gap-4 px-4 py-2">
         {#each sourceGroups as group}
-          {@const pct = (group.total / player.damageStats.damageDealt) * 100}
-          {@const unknownAndBossOnly = isGroupUnknownAndBossOnly(group)}
+          {const pct = $derived((group.total / player.damageStats.damageDealt) * 100)}
+          {const unknownAndBossOnly = $derived(isGroupUnknownAndBossOnly(group))}
           <div class="flex flex-col gap-1">
             <div class="flex flex-row justify-between gap-2">
               <Tooltipped

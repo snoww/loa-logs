@@ -1,3 +1,5 @@
+import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
+
 import {
   openMostRecentEncounter,
   resetRequest,
@@ -8,7 +10,6 @@ import {
   Window
 } from "#lib/api.ts";
 import { misc, settings } from "#lib/stores.svelte.ts";
-import { register, unregisterAll } from "@tauri-apps/plugin-global-shortcut";
 
 export type Shortcut = {
   name: string;

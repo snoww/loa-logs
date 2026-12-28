@@ -3079,7 +3079,7 @@ mod tests {
     use crate::{data::AssetPreloader, database::Database};
     use chrono::Utc;
     use hashbrown::HashSet;
-    use rand::{Rng, rngs::ThreadRng, seq::IndexedRandom};
+    use rand::{RngExt, rngs::ThreadRng, seq::IndexedRandom};
 
     use super::*;
 
@@ -3950,6 +3950,7 @@ mod tests {
         }
     }
 
+    #[cfg(feature = "meter-core")]
     #[test]
     fn npc_window_upload_payload_survives_database_round_trip() {
         use crate::live::npc_windows::NpcDamageAttribution;
@@ -5482,7 +5483,7 @@ mod tests {
         let support_buff_ids = [101u32, 102u32, 103u32];
         let pick_count = rng.random_range(1..=3);
 
-        for buff_id in support_buff_ids.choose_multiple(rng, pick_count) {
+        for buff_id in support_buff_ids.sample(rng, pick_count) {
             let value = rng.random_range(1_000..=2_000);
             entity.damage_stats.buffed_by_support += value;
             entity.damage_stats.debuffed_by.insert(*buff_id, value / 2);
