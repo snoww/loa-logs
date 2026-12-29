@@ -10,7 +10,7 @@ use tokio::sync::Mutex;
 
 use super::error::Result;
 use crate::database::{Repository, models::InsertSyncLogsArgs, utils::compress_json};
-use crate::models::{Encounter, EntityType};
+use crate::models::{BossEvent, Encounter, EntityType};
 
 const API_URL: &str = "https://api.snow.xyz";
 static CLIENT: LazyLock<Client> = LazyLock::new(|| {
@@ -78,14 +78,58 @@ async fn supported_boss(boss: &str, difficulty: &str) -> reqwest::Result<bool> {
         }))
 }
 
-fn upload_body(mut encounter: Encounter) -> anyhow::Result<Vec<u8>> {
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct UploadBody {
+    #[serde(flatten)]
+    encounter: Encounter,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    boss_events: Option<BossEvents>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct BossEvents {
+    boss_npc_ids: Vec<u32>,
+    events: Vec<BossEvent>,
+}
+
+fn upload_body(
+    repository: &Repository,
+    id: i32,
+    mut encounter: Encounter,
+) -> anyhow::Result<Vec<u8>> {
     // The API only stores the basic cast timestamps and aggregate skill stats.
     for entity in encounter.entities.values_mut() {
         for skill in entity.skills.values_mut() {
             skill.skill_cast_log.clear();
         }
     }
-    compress_json(&encounter)
+
+    let boss_events = match repository.get_boss_timeline(id, encounter.last_combat_packet) {
+        Ok(Some(timeline))
+            if timeline.version == 1
+                && !timeline.invalid
+                && !timeline.interrupted
+                && !timeline.bosses.is_empty()
+                && !timeline.events.is_empty() =>
+        {
+            // Keep duplicate NPC IDs because events reference bosses by index.
+            Some(BossEvents {
+                boss_npc_ids: timeline.bosses.iter().map(|boss| boss.npc_id).collect(),
+                events: timeline.events,
+            })
+        }
+        Ok(_) => None,
+        Err(error) => {
+            warn!("could not load boss events for encounter {id}: {error}");
+            None
+        }
+    };
+    compress_json(&UploadBody {
+        encounter,
+        boss_events,
+    })
 }
 
 #[command]
@@ -135,7 +179,8 @@ pub async fn upload_log(
         Ok(true) => {}
     }
 
-    let body = spawn_blocking(move || upload_body(encounter))
+    let reader = repository.inner().clone();
+    let body = spawn_blocking(move || upload_body(&reader, id, encounter))
         .await
         .context("upload compression task failed")??;
     send_upload(repository.inner().clone(), id, &boss, access_token, body).await
@@ -203,6 +248,7 @@ async fn send_upload(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::database::Database;
     use crate::models::{EncounterEntity, Skill, SkillCast, SkillHit};
     use flate2::read::GzDecoder;
     use serde_json::{Value, json};
@@ -235,7 +281,8 @@ mod tests {
         legacy.damage_stats.dps_rolling_10s_avg = vec![50, 90];
         encounter.entities.insert("Legacy".into(), legacy);
 
-        let body = upload_body(encounter).unwrap();
+        let database = Database::memory("1.14.0").unwrap();
+        let body = upload_body(&database.create_repository(), 1, encounter).unwrap();
         let payload: Value = serde_json::from_reader(GzDecoder::new(&body[..])).unwrap();
         let stats = &payload["entities"]["Player"]["damageStats"];
         assert_eq!(stats["damagePerSecond"], json!([0, 500]));

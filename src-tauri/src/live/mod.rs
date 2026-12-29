@@ -424,13 +424,19 @@ pub fn start(args: StartArgs) -> Result<()> {
                     );
                 }
             }
-            // PKTBattleItemUseNotify::OPCODE => {
-            //     if let Some(pkt) =
-            //         parse_pkt(&data, PKTBattleItemUseNotify::new, "PKTBattleItemUseNotify")
-            //     {
-            //         state.on_battle_item_use(&pkt.item_id);
-            //     }
-            // }
+            PKTBattleItemUseNotify::OPCODE => {
+                if let Ok(Some(pkt)) = packet.try_parse::<PKTBattleItemUseNotify>()
+                    && let Some(entity) = pkt
+                        .character_id
+                        .value
+                        .and_then(|id| id_tracker.borrow().get_entity_id(id))
+                        .and_then(|id| entity_tracker.known_effect_owner(id))
+                        .or_else(|| entity_tracker.get_entity_ref(pkt.object_id))
+                    && let Some(item) = crate::data::EXTERNAL_ITEM_DATA.get(&pkt.item_id)
+                {
+                    state.on_battle_item_use(entity, &pkt, item, packet_timestamp);
+                }
+            }
             PKTCounterAttackNotify::OPCODE => {
                 if let Some(pkt) = packet.try_parse::<PKTCounterAttackNotify>().unwrap()
                     && let Some(entity) = entity_tracker.entities.get(&pkt.source_id)
@@ -472,6 +478,20 @@ pub fn start(args: StartArgs) -> Result<()> {
                         pkt.identity_gauge3,
                         timestamp,
                     );
+
+                    if let Some(local_player) =
+                        state.encounter.entities.get(&state.encounter.local_player)
+                        && local_player.class == "Arcanist"
+                        && !banned
+                    {
+                        debug_print!(
+                            "identity: {}, {}, {}",
+                            pkt.identity_gauge1,
+                            pkt.identity_gauge2,
+                            pkt.identity_gauge3
+                        );
+                    }
+
                     if manager.can_emit_details() {
                         app.emit(
                             "identity-update",
@@ -725,6 +745,14 @@ pub fn start(args: StartArgs) -> Result<()> {
                         .get_mut(&pkt.projectile_info.owner_id)
                     {
                         entity.observe_player_skill_projectile(pkt.projectile_info.skill_id);
+                        if pkt.projectile_info.skill_id == 0 {
+                            state.on_battle_item_projectile(
+                                &entity.name,
+                                pkt.projectile_info.skill_effect,
+                                pkt.projectile_info.projectile_id,
+                                packet_timestamp,
+                            );
+                        }
                     }
                     state.on_source_owner_resolved(
                         pkt.projectile_info.projectile_id,
@@ -936,6 +964,9 @@ pub fn start(args: StartArgs) -> Result<()> {
                         );
                     }
                     entity_tracker.infer_entity_class_from_skill(&mut entity, pkt.skill_id);
+                    if entity.name == state.encounter.local_player && entity.class_id == 202 {
+                        debug_print!("used: {}", pkt.skill_id)
+                    }
                     let should_buffer_for_startup =
                         state.startup_barrier_active() && entity.entity_type == EntityType::Player;
                     state.on_player_skill(&entity, pkt.source_id, pkt.skill_id, packet_timestamp);

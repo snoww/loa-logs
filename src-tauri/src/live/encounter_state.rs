@@ -32,7 +32,7 @@ use crate::utils::{
 use chrono::{DateTime, Utc};
 use hashbrown::{HashMap, HashSet};
 use log::{info, warn};
-use meter_defs::defs::CombatAnalyzerEntry;
+use meter_defs::defs::{CombatAnalyzerEntry, PKTBattleItemUseNotify};
 use serde::Serialize;
 use serde_json::json;
 use std::cmp::max;
@@ -229,6 +229,55 @@ struct StartupInspectTarget {
 struct DamageHitContext {
     hit_flag: HitFlag,
     hit_option: HitOption,
+}
+
+const BATTLE_ITEM_PRE_PULL_MS: i64 = 5_000;
+const BATTLE_ITEM_SKILL_OFFSET: u32 = 1_000_000;
+
+#[derive(Debug)]
+struct BattleItemUse {
+    item_id: u32,
+    effect_id: u32,
+    timestamp: i64,
+    projectile_id: Option<u64>,
+}
+
+impl BattleItemUse {
+    fn new(item: &ExternalItemData, timestamp: i64) -> Option<Self> {
+        // food also sends PKTBattleItemUseNotify
+        (item.category / 100 == 360).then_some(Self {
+            item_id: item.id,
+            effect_id: item.use_skill_effect_id,
+            timestamp,
+            projectile_id: None,
+        })
+    }
+
+    fn bind_projectile(uses: &mut [Self], effect_id: u32, projectile_id: u64, timestamp: i64) {
+        if let Some(item) = uses.iter_mut().rev().find(|item| {
+            item.effect_id == effect_id
+                && item.projectile_id.is_none()
+                && (0..=1_000).contains(&(timestamp - item.timestamp))
+        }) {
+            item.projectile_id = Some(projectile_id);
+        }
+    }
+
+    fn cast_timestamp(
+        uses: &[Self],
+        effect_id: u32,
+        projectile_id: u64,
+        fight_start: i64,
+    ) -> Option<i64> {
+        uses.iter()
+            .rev()
+            .find(|item| {
+                item.projectile_id == Some(projectile_id)
+                    && item.effect_id == effect_id
+                    && item.timestamp >= fight_start - BATTLE_ITEM_PRE_PULL_MS
+            })
+            .map(|item| (item.timestamp - fight_start).max(0))
+    }
 }
 
 const INTERFERENCE_SKILL_ID: u32 = 2_050_933;
@@ -460,6 +509,7 @@ pub struct EncounterState {
 
     damage_log: HashMap<String, Vec<(i64, i64)>>,
     ndps_damage_log: HashMap<String, Vec<(i64, i64)>>,
+    battle_item_log: HashMap<String, Vec<BattleItemUse>>,
     cast_log: HashMap<String, HashMap<u32, Vec<i32>>>,
 
     boss_hp_log: HashMap<String, Vec<BossHpLog>>,
@@ -514,6 +564,7 @@ impl EncounterState {
 
             damage_log: HashMap::new(),
             ndps_damage_log: HashMap::new(),
+            battle_item_log: HashMap::new(),
             boss_hp_log: HashMap::new(),
             boss_timeline: BossTimelineRecorder::default(),
             cast_log: HashMap::new(),
@@ -572,6 +623,7 @@ impl EncounterState {
 
         self.damage_log = HashMap::new();
         self.ndps_damage_log = HashMap::new();
+        self.battle_item_log.clear();
         self.cast_log = HashMap::new();
         self.boss_hp_log = HashMap::new();
         self.boss_timeline.reset(keep_bosses && !fight_was_active);
@@ -1175,6 +1227,7 @@ impl EncounterState {
         }
 
         self.merge_damage_logs(old_name, new_name);
+        Self::merge_name_keyed_vec_map(&mut self.battle_item_log, old_name, new_name);
         Self::merge_name_keyed_cast_log(&mut self.cast_log, old_name, new_name);
 
         if let Some(old_accumulator) = self.player_contributions.remove(old_name) {
@@ -3993,7 +4046,7 @@ impl EncounterState {
         // since we can stagger mobs that are not bosses that would otherwise be ignored
         let skill_key = if is_battle_item {
             // pad battle item skill effect id to avoid overlap with skill ids
-            skill_effect_id + 1_000_000
+            skill_effect_id + BATTLE_ITEM_SKILL_OFFSET
         } else if damage_data.skill_id == 0 {
             if resolved_skill_id == 0 {
                 skill_effect_id
@@ -4718,7 +4771,23 @@ impl EncounterState {
             }
         }
 
-        if skill_key > 0 {
+        if is_battle_item
+            && proj_entity.entity_type == EntityType::Projectile
+            && proj_entity.skill_id == 0
+        {
+            // battle items have no skill start, match hits by projectile id
+            if let Some(uses) = self.battle_item_log.get(&source_entity.name)
+                && let Some(cast) = BattleItemUse::cast_timestamp(
+                    uses,
+                    skill_effect_id,
+                    proj_entity.id,
+                    self.encounter.fight_start,
+                )
+            {
+                self.skill_tracker
+                    .record_hit(source_entity.id, skill_key, cast, skill_hit);
+            }
+        } else if skill_key > 0 {
             self.skill_tracker.on_hit(
                 source_entity.id,
                 proj_entity.id,
@@ -5410,9 +5479,101 @@ impl EncounterState {
         }
     }
 
-    // track battle items used in an encounter
-    pub fn on_battle_item_use(&mut self, battle_item_id: &u32) {
-        if self.encounter.fight_start == 0 {}
+    pub fn on_battle_item_use(
+        &mut self,
+        player: &Entity,
+        pkt: &PKTBattleItemUseNotify,
+        item: &ExternalItemData,
+        timestamp: i64,
+    ) {
+        let character_id = pkt.character_id.value.unwrap_or_default();
+        if player.entity_type != EntityType::Player
+            || pkt.item_id == 0
+            || (character_id != 0
+                && player.character_id != 0
+                && character_id != player.character_id)
+        {
+            return;
+        }
+        let Some(item) = BattleItemUse::new(item, timestamp) else {
+            return;
+        };
+        // dark grenades can be thrown before the first hit
+        if self.encounter.fight_start == 0 {
+            self.battle_item_log.retain(|_, items| {
+                items.retain(|item| item.timestamp >= timestamp - BATTLE_ITEM_PRE_PULL_MS);
+                !items.is_empty()
+            });
+        }
+        self.battle_item_log
+            .entry(player.name.clone())
+            .or_default()
+            .push(item);
+    }
+
+    pub(super) fn on_battle_item_projectile(
+        &mut self,
+        owner: &str,
+        effect_id: u32,
+        projectile_id: u64,
+        timestamp: i64,
+    ) {
+        if effect_id != 0
+            && let Some(uses) = self.battle_item_log.get_mut(owner)
+        {
+            BattleItemUse::bind_projectile(uses, effect_id, projectile_id, timestamp);
+        }
+    }
+
+    fn apply_battle_items(
+        encounter: &mut Encounter,
+        log: &HashMap<String, Vec<BattleItemUse>>,
+        cast_log: &mut HashMap<String, HashMap<u32, Vec<i32>>>,
+        skill_cast_log: &mut HashMap<u64, HashMap<u32, BTreeMap<i64, SkillCast>>>,
+    ) {
+        let window = encounter.fight_start - BATTLE_ITEM_PRE_PULL_MS..=encounter.last_combat_packet;
+        for (name, uses) in log {
+            let Some(player) = encounter.entities.get_mut(name) else {
+                continue;
+            };
+            for item in uses.iter().filter(|item| window.contains(&item.timestamp)) {
+                *player
+                    .damage_stats
+                    .battle_items
+                    .entry(item.item_id)
+                    .or_default() += 1;
+                if item.projectile_id.is_none() {
+                    continue;
+                }
+                let key = item.effect_id + BATTLE_ITEM_SKILL_OFFSET;
+                let Some(skill) = player.skills.get_mut(&key) else {
+                    continue;
+                };
+                // include missed throws and replace the cast counted on first damage
+                let timestamp = (item.timestamp - encounter.fight_start).max(0);
+                let casts = skill_cast_log
+                    .entry(player.id)
+                    .or_default()
+                    .entry(key)
+                    .or_default();
+                casts.entry(timestamp).or_insert_with(|| SkillCast {
+                    timestamp,
+                    last: timestamp,
+                    ..Default::default()
+                });
+                let times = cast_log
+                    .entry(name.clone())
+                    .or_default()
+                    .entry(key)
+                    .or_default();
+                let time = timestamp as i32;
+                if let Err(index) = times.binary_search(&time) {
+                    times.insert(index, time);
+                }
+                player.skill_stats.casts += times.len() as i64 - skill.casts;
+                skill.casts = times.len() as i64;
+            }
+        }
     }
 
     pub fn save_to_db(&mut self, manual: bool) {
@@ -5449,7 +5610,7 @@ impl EncounterState {
 
         let damage_log = self.damage_log.clone();
         let ndps_damage_log = self.ndps_damage_log.clone();
-        let cast_log = self.cast_log.clone();
+        let mut cast_log = self.cast_log.clone();
         let boss_hp_log = self.boss_hp_log.clone();
         // Keep associated targets even if the last hit was on an add.
         let raid_damage = boss_hp_log.keys().any(|name| {
@@ -5481,7 +5642,13 @@ impl EncounterState {
         let rdps_valid = self.rdps_valid;
         let rdps_message = self.rdps_message.clone();
 
-        let skill_cast_log = self.skill_tracker.get_cast_log();
+        let mut skill_cast_log = self.skill_tracker.get_cast_log();
+        Self::apply_battle_items(
+            &mut encounter,
+            &self.battle_item_log,
+            &mut cast_log,
+            &mut skill_cast_log,
+        );
         let skill_cooldowns = self.skill_tracker.skill_cooldowns.clone();
         let intermission_start = self.intermission_start;
         let intermission_end = self.intermission_end;
@@ -5755,6 +5922,7 @@ impl EncounterState {
             rdps_damage_received_atropine: stats.rdps_damage_received_atropine,
 
             incapacitations: stats.incapacitations.clone(),
+            battle_items: HashMap::new(),
             stagger: stats.stagger,
             buffed_damage: stats.buffed_damage,
             unbuffed_damage: stats.unbuffed_damage,
@@ -5901,6 +6069,120 @@ fn adjusted_extreme_difficulty(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn battle_item_counts_include_opening_throws_and_exclude_food_and_out_of_fight_uses() {
+        use super::*;
+
+        let mut encounter = Encounter {
+            fight_start: 10_000,
+            last_combat_packet: 45_000,
+            entities: HashMap::from([("Player".into(), EncounterEntity::default())]),
+            ..Default::default()
+        };
+        let uses = [
+            (4_999, 101072, 36021),
+            (5_000, 102151, 36011),
+            (15_000, 6854009, 30200),
+            (45_000, 101061, 36041),
+            (45_001, 101061, 36041),
+        ]
+        .into_iter()
+        .filter_map(|(timestamp, id, category)| {
+            let item = ExternalItemData {
+                id,
+                category,
+                ..Default::default()
+            };
+            BattleItemUse::new(&item, timestamp)
+        })
+        .collect();
+        EncounterState::apply_battle_items(
+            &mut encounter,
+            &HashMap::from([("Player".into(), uses)]),
+            &mut HashMap::new(),
+            &mut HashMap::new(),
+        );
+        assert_eq!(
+            encounter.entities["Player"].damage_stats.battle_items,
+            HashMap::from([(102151, 1), (101061, 1)])
+        );
+    }
+
+    #[test]
+    fn battle_item_casts_match_projectiles_and_preserve_misses_and_multi_hits() {
+        use super::*;
+
+        let item: ExternalItemData =
+            serde_json::from_str(r#"{"id":105000,"category":36042,"useSkillEffectId":9428301}"#)
+                .unwrap();
+        let mut uses = [9_950, 70_000, 130_000].map(|ts| BattleItemUse::new(&item, ts).unwrap());
+        BattleItemUse::bind_projectile(&mut uses, 9_428_401, 9, 10_050);
+        BattleItemUse::bind_projectile(&mut uses, 9_428_301, 10, 15_000);
+        let mut tracker = SkillTracker::new();
+        let mut player = EncounterEntity {
+            id: 1,
+            name: "Player".into(),
+            ..Default::default()
+        };
+        let key = EncounterState::ensure_damage_skill_entry(
+            &mut player,
+            10_428_301,
+            "Corvus".into(),
+            String::new(),
+        );
+        for (id, time) in [(11, 10_050), (12, 70_100), (13, 130_100)] {
+            BattleItemUse::bind_projectile(&mut uses, 9_428_301, id, time);
+        }
+        for (id, timestamp, damage) in [
+            (11, 150, 40),
+            (11, 250, 80),
+            (13, 120_300, 100),
+            (14, 120_350, 500),
+        ] {
+            if let Some(cast) = BattleItemUse::cast_timestamp(&uses, 9_428_301, id, 10_000) {
+                let hit = SkillHit {
+                    timestamp,
+                    damage,
+                    stagger: 59,
+                    ..Default::default()
+                };
+                tracker.record_hit(player.id, key, cast, hit);
+            }
+        }
+        let mut encounter = Encounter {
+            fight_start: 10_000,
+            last_combat_packet: 135_000,
+            entities: HashMap::from([(player.name.clone(), player)]),
+            ..Default::default()
+        };
+        let mut casts = HashMap::new();
+        let mut details = tracker.get_cast_log();
+        EncounterState::apply_battle_items(
+            &mut encounter,
+            &HashMap::from([("Player".into(), uses.into())]),
+            &mut casts,
+            &mut details,
+        );
+        let player = encounter.entities.get_mut("Player").unwrap();
+        crate::database::utils::apply_cast_logs(player, &casts, &details);
+        let skill = &player.skills[&key];
+        assert_eq!(player.damage_stats.battle_items[&105000], 3);
+        assert_eq!(player.skill_stats.casts, 3);
+        assert_eq!(skill.casts, 3);
+        assert_eq!(skill.cast_log, [0, 60_000, 120_000]);
+        assert_eq!(skill.max_damage_cast, 120);
+        let rows = &skill.skill_cast_log;
+        assert!(
+            rows.iter()
+                .map(|cast| cast.timestamp)
+                .eq([0, 60_000, 120_000])
+        );
+        assert_eq!(rows[0].hits.len(), 2);
+        assert!(rows[1].hits.is_empty());
+        assert_eq!(rows[2].hits[0].damage, 100);
+        assert_eq!(rows[2].hits[0].stagger, 59);
+    }
+
     #[test]
     fn player_deaths_require_a_revive_before_counting_again() {
         use super::*;

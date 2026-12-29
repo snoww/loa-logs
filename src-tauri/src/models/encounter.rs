@@ -141,6 +141,8 @@ pub struct DamageStats {
     pub rdps_damage_given: i64,
     #[serde(default)]
     pub incapacitations: Vec<IncapacitatedEvent>,
+    #[serde(skip_serializing_if = "HashMap::is_empty")]
+    pub battle_items: HashMap<u32, u32>,
     #[serde(default)]
     pub stagger: i64,
     #[serde(skip)]

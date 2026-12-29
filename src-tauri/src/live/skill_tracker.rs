@@ -217,23 +217,26 @@ impl SkillTracker {
         };
 
         if skill_timestamp >= 0 {
-            // info!(
-            //     "new skill HIT: {}|{}|{}|{}",
-            //     entity_id, projectile_id, skill_id, skill_timestamp
-            // );
-            let timestamp = info.timestamp;
-            self.skills
-                .entry((entity_id, skill_id, skill_timestamp))
-                .and_modify(|skill| {
-                    skill.hits.push(info.clone());
-                    skill.last = timestamp;
-                })
-                .or_insert(SkillCast {
-                    hits: vec![info],
-                    timestamp: skill_timestamp,
-                    last: timestamp,
-                });
+            self.record_hit(entity_id, skill_id, skill_timestamp, info);
         }
+    }
+
+    pub(super) fn record_hit(
+        &mut self,
+        entity_id: u64,
+        skill_id: u32,
+        timestamp: i64,
+        hit: SkillHit,
+    ) {
+        let cast = self
+            .skills
+            .entry((entity_id, skill_id, timestamp))
+            .or_insert_with(|| SkillCast {
+                timestamp,
+                ..Default::default()
+            });
+        cast.last = hit.timestamp;
+        cast.hits.push(hit);
     }
 
     pub fn get_cast_log(&mut self) -> HashMap<u64, HashMap<u32, BTreeMap<i64, SkillCast>>> {

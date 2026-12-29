@@ -248,6 +248,8 @@ pub struct ExternalItemData {
     #[serde(default, deserialize_with = "null_or_default")]
     pub category: u32,
     #[serde(default, deserialize_with = "null_or_default")]
+    pub use_skill_effect_id: u32,
+    #[serde(default, deserialize_with = "null_or_default")]
     pub tier: u32,
     #[serde(default, deserialize_with = "null_or_default")]
     pub grade: String,

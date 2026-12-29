@@ -16,6 +16,7 @@
   import { getSupportSynergiesOverTime, getSupportSynergiesOverTimeChart } from "#lib/utils/supportBuffCharts.ts";
 
   import LegacyLogRDPSBreakdown from "./LegacyLogRDPSBreakdown.svelte";
+  import LogBattleItems from "./LogBattleItems.svelte";
   import LogEncounterInfo from "./LogEncounterInfo.svelte";
   import LogQuickControls from "./LogQuickControls.svelte";
   import LogQuickSettings from "./LogQuickSettings.svelte";
@@ -247,6 +248,7 @@
                 <ArcanistCardTable {player} duration={encounter.duration} />
               </table>
             {/if}
+            <LogBattleItems {player} />
           {/if}
         {:else if tab === MeterTab.PARTY_BUFFS || tab === MeterTab.SELF_BUFFS}
           <Buffs {tab} {enc} focusedPlayer={player} {inspectPlayer} {handleRightClick} />

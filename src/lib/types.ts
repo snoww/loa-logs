@@ -598,6 +598,7 @@ export interface DamageStats {
   deaths: number;
   deathTime: number;
   deathInfo?: DeathInfo[];
+  battleItems?: Record<number, number>;
   dps: number;
   damagePerSecond?: number[];
   dpsAverage?: number[];

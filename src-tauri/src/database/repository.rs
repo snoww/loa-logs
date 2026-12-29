@@ -656,6 +656,24 @@ impl Repository {
         Ok(encounter)
     }
 
+    pub fn get_boss_timeline(
+        &self,
+        id: i32,
+        last_combat_packet: i64,
+    ) -> Result<Option<BossTimeline>> {
+        let connection = self.0.get()?;
+        // SQLite can reuse a deleted encounter's ID during the boss check.
+        let timeline: Option<CompressedJson<BossTimeline>> = connection
+            .query_row(
+                "SELECT boss_timeline FROM encounter
+                 WHERE id = ? AND last_combat_packet = ? AND boss_timeline IS NOT NULL",
+                params![id, last_combat_packet],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(timeline.map(|CompressedJson(timeline)| timeline))
+    }
+
     pub fn get_last_encounter_id(&self) -> Result<Option<i32>> {
         let connection = self.0.get()?;
         let mut statement = connection.prepare_cached(GET_TOP_ENCOUNTER_ID)?;
@@ -4284,6 +4302,9 @@ mod tests {
         args.intermission_start = Some(start + 1_000);
         args.intermission_end = Some(start + 3_000);
         args.encounter.duration -= 2_000;
+        let local = &args.encounter.local_player;
+        let player = args.encounter.entities.get_mut(local).unwrap();
+        player.damage_stats.battle_items.insert(102151, 3);
         args.damage_log.insert(
             args.encounter.local_player.clone(),
             vec![(start, 900), (start + 5_000, 600)],
@@ -4310,10 +4331,9 @@ mod tests {
         let id_str = id.to_string();
 
         let actual_encounter = repository.get_encounter(&id_str).unwrap();
-        let buckets = &actual_encounter.entities[&actual_encounter.local_player]
-            .damage_stats
-            .damage_per_second;
-        assert_eq!(&buckets[..6], &[900, 0, 0, 0, 0, 600]);
+        let stats = &actual_encounter.entities[&actual_encounter.local_player].damage_stats;
+        assert_eq!(&stats.damage_per_second[..6], &[900, 0, 0, 0, 0, 600]);
+        assert_eq!(stats.battle_items[&102151], 3);
         let CompressedJson(stored): CompressedJson<serde_json::Value> = database
             .get_connection()
             .query_row(

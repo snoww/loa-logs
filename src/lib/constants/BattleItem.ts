@@ -114,5 +114,6 @@ export const BattleItemData: Record<number, BattleItemData> = {
   102939: ["Splendid Marching Flag (Bound)", "battle_item_01_102", 36021],
   102943: ["Flame Magick Scroll (Bound)", "battle_item_01_115", 36031],
   102944: ["Special Corruption Neutralizer (Bound)", "battle_item_01_116", 36031],
-  105000: ["Corvus Tul Rak's Shadow", "battle_item_01_117", 36042]
+  105000: ["Corvus Tul Rak's Shadow", "battle_item_01_117", 36042],
+  105001: ["Phaetus An Kragma's Shadow", "battle_item_01_118", 36042]
 };
