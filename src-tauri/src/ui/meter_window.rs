@@ -49,49 +49,70 @@ pub fn ensure_meter_window(app: &AppHandle, mini: bool) -> Result<WebviewWindow>
 
 #[cfg(target_os = "windows")]
 pub fn show_without_activation(window: &WebviewWindow) -> Result<()> {
-    use std::cell::Cell;
-    use winsafe::{self as w, co};
+    use windows::Win32::{
+        Foundation::{HWND, LPARAM, LRESULT, WPARAM},
+        System::Threading::GetCurrentThreadId,
+        UI::{
+            Shell::{DefSubclassProc, RemoveWindowSubclass, SetWindowSubclass},
+            WindowsAndMessaging::{
+                GWL_STYLE, GetWindowThreadProcessId, IsWindowVisible, STYLESTRUCT, SW_SHOWNA,
+                ShowWindow, WM_STYLECHANGING, WS_VISIBLE,
+            },
+        },
+    };
 
-    thread_local! {
-        static TARGET: Cell<usize> = const { Cell::new(0) };
-    }
-
-    extern "system" fn block_activation(code: i32, wparam: usize, lparam: isize) -> isize {
-        const HCBT_ACTIVATE: i32 = 5;
-        if code == HCBT_ACTIVATE && wparam == TARGET.get() {
-            return 1;
+    unsafe extern "system" fn keep_visible(
+        hwnd: HWND,
+        msg: u32,
+        wparam: WPARAM,
+        lparam: LPARAM,
+        _: usize,
+        _: usize,
+    ) -> LRESULT {
+        if msg == WM_STYLECHANGING && wparam.0 as i32 == GWL_STYLE.0 {
+            // WM_STYLECHANGING supplies a writable STYLESTRUCT for this call.
+            let style = unsafe { &mut *(lparam.0 as *mut STYLESTRUCT) };
+            style.styleNew |= style.styleOld & WS_VISIBLE.0;
         }
-        // Forward the original Windows hook code unchanged.
-        w::CallNextHookEx(code, wparam, lparam)
+        unsafe { DefSubclassProc(hwnd, msg, wparam, lparam) }
     }
 
-    struct ActivationGuard {
-        hook: w::HHOOK,
-        previous: usize,
-    }
+    struct VisibilityGuard(HWND);
 
-    impl Drop for ActivationGuard {
+    impl Drop for VisibilityGuard {
         fn drop(&mut self) {
-            TARGET.set(self.previous);
-            if let Err(err) = self.hook.UnhookWindowsHookEx() {
-                log::error!("Failed to remove meter activation hook: {err}");
+            if !unsafe { RemoveWindowSubclass(self.0, Some(keep_visible), 0) }.as_bool() {
+                log::error!("Failed to remove meter visibility subclass");
             }
         }
     }
 
-    // Tao tracks visibility internally. Keep its synchronous show() on the window's
-    // owning thread and veto only this HWND's activation for the duration of the call.
-    // Borrow Tauri's HWND to check its owner without taking ownership.
-    let hwnd = unsafe { w::HWND::from_ptr(window.hwnd()?.0) };
-    let thread = w::GetCurrentThreadId();
-    anyhow::ensure!(
-        hwnd.GetWindowThreadProcessId().0 == thread,
-        "Meter must be shown on its UI thread"
-    );
-    let _guard = ActivationGuard {
-        hook: w::HHOOK::SetWindowsHookEx(co::WH::CBT, block_activation, None, Some(thread))?,
-        previous: TARGET.replace(hwnd.ptr() as usize),
-    };
-    window.show()?;
+    let hwnd = window.hwnd()?;
+    // Subclassing and Tao's synchronous show must run on the HWND's owning thread.
+    unsafe {
+        anyhow::ensure!(
+            GetWindowThreadProcessId(hwnd, None) == GetCurrentThreadId(),
+            "Meter must be shown on its UI thread"
+        );
+        // Tao deliberately activates fullscreen windows during its frame refresh.
+        // Leave a meter restored in fullscreen for the user to open manually.
+        if IsWindowVisible(hwnd).as_bool() || window.is_fullscreen()? {
+            return Ok(());
+        }
+
+        anyhow::ensure!(
+            SetWindowSubclass(hwnd, Some(keep_visible), 0, 0).as_bool(),
+            "Failed to install meter visibility subclass"
+        );
+        let _guard = VisibilityGuard(hwnd);
+        // Make the actual visibility transition non-activating. ShowWindow returns
+        // the previous visibility, so check the resulting state separately.
+        let _ = ShowWindow(hwnd, SW_SHOWNA);
+        anyhow::ensure!(IsWindowVisible(hwnd).as_bool(), "Failed to show meter");
+
+        // Sync Tao's visibility flag for later hides. Tao 0.38 clears WS_VISIBLE
+        // before SW_SHOW, which would otherwise cause a second, activating show.
+        window.show()?;
+    }
     Ok(())
 }

@@ -127,6 +127,7 @@ dependencies = [
  "url",
  "uuid",
  "window-vibrancy 0.9.0",
+ "windows",
  "windows-core",
  "winsafe",
 ]
