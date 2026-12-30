@@ -1,15 +1,15 @@
 {
-  "version": "v1.55.2",
-  "notes": "### v1.55.2 - December 23rd, 2026\n\n#### P.S. If you see any of us in town or raid, feel free to drop an honor!\n\n- **Snowving** on Vairgrys\n- **Administrator** on Elpon\n- **Poont** on Arcturus\n\n### Note: ExitLag users must check the ExitLag Compatibility setting\n\n#### NEW FEATURES\n\n- added new experimental live meter layout (settings > meter > live meter layout > new)\n- added optional wayland overlay for mini meter on linux (thanks to InheritNode)\n\n#### BUG FIXES AND IMPROVEMENTS\n\n- improved pb comparisons and should be more accurate overall, however pb stats will be reset sorry :/\n- average dps chart now shows 1s intervals for new logs\n- improved chart tooltips in logs\n- improved skill cast details ui\n- improved log uploading performance\n",
-  "pub_date": "2026-12-23T10:20:08.001Z",
+  "version": "v1.55.3",
+  "notes": "### v1.55.3 - December 29th, 2026\n\n#### P.S. If you see any of us in town or raid, feel free to drop an honor!\n\n- **Snowving** on Vairgrys\n- **Administrator** on Elpon\n- **Poont** on Arcturus\n\n### Note: ExitLag users must check the ExitLag Compatibility setting\n\n#### BUG FIXES AND IMPROVEMENTS\n\n- fixed auto show/hide stealing focus from the game on windows\n- improved death tracking for kazeros raids\n- improved cooldown tracking for dimensionalist\n- fixed meter bars misaligning when scrolling on linux (#218)\n",
+  "pub_date": "2026-12-29T10:20:08.001Z",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/snoww/loa-logs/releases/download/v1.55.2/LOA.Logs_1.55.2_x64-setup.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYWhFaUdQWk9GYlZaK25tWksrRzFtQnJIaXgxMnhNZ1NhMzNoanJvY2hYYnRna1FBT0ZJVitUY1VoSXg5SXN2eTVPaDhxMG8wUktjc25iVVNLa2QrM3RhTDVxa0x3K0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA0MjUwCWZpbGU6TE9BIExvZ3NfMS41NS4yX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjU1LjIKMjlCWEgxMVk3ZEV2dXVVSFZKSWpYUHJrTHQxelp2dCtQWjA5TjJPOWpxTHZJcnY0algyNGRrMFVJNm9JMWgvVjBjd3lmbGNZeCs0cjdsUURicWo0Qnc9PQo="
+      "url": "https://github.com/snoww/loa-logs/releases/download/v1.55.3/LOA.Logs_1.55.3_x64-setup.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYWhFaUdQWk9GYllEUFQvb1hWRGhzcklrRHJiU25jWHcvYVNwc1FkQ3NPY0wzbHBVUzBtRFBtVnBxVEx0WE00MVFFMk1XdFc5TGs0eEsvcEJKTHlTTWFNRCtqaEEvU1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAxODQzCWZpbGU6TE9BIExvZ3NfMS41NS4zX3g2NC1zZXR1cC5leGUJdmVyc2lvbjoxLjU1LjMKcHJsSmZiQVA0TTBwenF5TDBHN00xLzR1UHdZVGhlUGJ0eitmZFJKelVHZDk4VjJvcFRWcVR5eVNrdzBlaEVXVHlOWmk5YWlaOTZJVlh2NlI0dTFoQlE9PQo="
     },
     "linux-x86_64": {
-      "url": "https://github.com/snoww/loa-logs/releases/download/v1.55.2/LOA.Logs_1.55.2_amd64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYWhFaUdQWk9GYmRYY0NCNnZWQXZvazNqVnlFdDRsSXZZTlpHNU9sTXd4dWYyRDBSNC9nRlF3SVVoeExFNzF3OVZHa0JaVFNYNVU4R2p4U0I1WkdjTTNRbGtsam9UcGdVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDA0MTYyCWZpbGU6TE9BIExvZ3NfMS41NS4yX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MS41NS4yCnhCMS95SjZTUk9iVWNWMGl2L0piR3dPMFdCeVg2N2JnUEJiaUh5ajlMbGNzUG5HaFNBcFdYK2cwZ1FldVlTM2NjZkUzeTlKRzgrK0p4Ti9pYWVTSER3PT0K"
+      "url": "https://github.com/snoww/loa-logs/releases/download/v1.55.3/LOA.Logs_1.55.3_amd64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUYWhFaUdQWk9GYmFFcmZ2OEFIM0dxMEtCdmkyM0xHV3NzZ0tMUUl0U3UvZm1zT1dubFVRVHBvTTh6blRnREtqejZzbWhYN1ZvbnlRdDY5WU93bFR2Q1hZYUxQYmlVN0E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjAxNzIyCWZpbGU6TE9BIExvZ3NfMS41NS4zX2FtZDY0LkFwcEltYWdlCXZlcnNpb246MS41NS4zCk8wU3RUNUtXRWlPOWVseHFXTXAyTXV2S2UydE52NmdnTkV6QVZvNnJFQW9WeTF1ZDIwQ2kycXo0YWVrK1dpeEQ0c1M2VXNyT3BpaUVkVytNZjluY0F3PT0K"
     }
   }
 }
